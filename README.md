@@ -13,6 +13,7 @@ Ob jemand etwas sieht, entscheidet allein die Datenbank: nur wer in `dashboard_a
 - `…29`–`…38`: Zugang, Nutzerliste, Support, Bestand, Registrierung, Nutzung, Retention, Onboarding, Bank-Ablauf.
 - `…40_dashboard_notizen`: Notiz-Seiten (Overview, Rechtlich).
 - `…41_dashboard_kosten`: finAPI-Preise und Nutzer je Monat.
+- `…56_dashboard_dokumente`: privater Storage-Bucket `dashboard-dokumente` (Overview → Dokumente), nur Admins, bis 20 MB je Datei.
 
 - `…44_wartungsmodus`: `app_config` (für alle lesbar, Realtime) und `dashboard_setze_wartungsmodus`. Die App zeigt bei aktivem Modus sofort die Wartungsseite (wie App Prod).
 
@@ -52,6 +53,7 @@ Dann <http://127.0.0.1:8800> öffnen.
 | `bestand.js` | App-Dev-API 2: aggregierte Ausgänge/Eingänge, Chatstruktur und aktiver Bankbestand ohne Rohdaten |
 | `support.js` | App-Dev-API 2: paginierte Support-/Meldungslisten, unabhängige Fehlerzustände, offene Zähler und Bearbeitung |
 | `notizen.js` | Notiz-Seiten (Overview, Rechtlich); Datenbank: `dashboard_notiz*` aus `…40_dashboard_notizen.sql` im App-Repo |
+| `dokumente.js` | Dokumente (Overview): hochladen, Text ansehen, herunterladen, löschen; Speicher über `window.dashboardDokumente` in `sitzung.js` |
 | `config.js` | öffentliche Projekt-URL und Publishable-Key |
 
 ## Zugang entziehen
@@ -78,6 +80,7 @@ NODE_PATH="../DropChat App Dev/node_modules" node tests/wachstum.cjs
 node tests/sitzung.cjs
 NODE_PATH="../DropChat App Dev/node_modules" node tests/funnel.cjs
 NODE_PATH="../DropChat App Dev/node_modules" node tests/retention.cjs
+NODE_PATH="../DropChat App Dev/node_modules" node tests/dokumente.cjs
 ```
 
 Die Tests verwenden das tatsächliche HTML, dashboard.js und support.js mit simulierten Datenantworten. Geprüft werden serverseitige Suche, Cursorseiten, verspätete Antworten, sichere Freitextanzeige, fehlende Abschlussdaten und die Unabhängigkeit von Fehlern beim Metrikladen. Es wird keine echte Supabase-Verbindung hergestellt.

@@ -6,7 +6,8 @@
 <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png" />
 <link rel="apple-touch-icon" href="icon-180.png" />
 <link rel="manifest" href="manifest.webmanifest" />
-<meta name="theme-color" content="#ffffff" />
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)" />
 <meta name="apple-mobile-web-app-title" content="Dashboard" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -20,34 +21,30 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.4.0/dist/css/tabler.min.css"
       integrity="sha384-kz+I4+mczbNiZfLAJMxOlJaZmnbRYhARHNkR2k6tal4gz7OL33/0puDD3SvkiNX9" crossorigin="anonymous" />
 <style>
+  /* Farben wie dashboard.html (App-Palette, dunkel wie das frühere App-Design). */
   :root {
-    --surface-1:      #ffffff;
-    --page-plane:     #fbfafe;
-    --text-primary:   #1c1917;
-    --text-secondary: #57534e;
-    --border:         rgba(139, 92, 246, 0.16);
-    --shadow:         0 18px 38px rgba(76, 29, 149, 0.08);
-    --accent:         #8b5cf6;
-    --fehler:         #dc2626;
+    --grund: #FFFFFF; --karte: #F4F2FB; --flaeche: #FFFFFF; --linie: #E7E3F3; --text: #000000; --text2: #6B6680;
+    --akzent: #7C5CFC; --auf-akzent: #FFFFFF; --fehler: #E5484D;
   }
   @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --surface-1:      #17131f;
-      --page-plane:     #0d0a13;
-      --text-primary:   #fbfafc;
-      --text-secondary: #c9c3d6;
-      --border:         rgba(167, 139, 250, 0.22);
-      --shadow:         0 18px 38px rgba(0, 0, 0, 0.35);
-      --fehler:         #f87171;
+    :root {
+      --grund: #000000; --karte: #1C1C1E; --flaeche: #141414; --linie: #262626; --text: #FFFFFF; --text2: #8E8E93;
+      --akzent: #AB9FF2; --auf-akzent: #000000; --fehler: #FF6B6B;
     }
   }
-  body { background: var(--page-plane); color: var(--text-primary); min-height: 100vh; }
+  body { min-height: 100vh; background: var(--grund); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", sans-serif; }
   .rahmen { max-width: 420px; margin: 0 auto; padding: 12vh 16px 32px; }
-  .karte { background: var(--surface-1); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); padding: 28px 24px; }
-  .marke { font-weight: 700; font-size: 1.35rem; margin-bottom: 4px; }
-  .unter { color: var(--text-secondary); margin-bottom: 20px; }
-  .btn-primary { background: var(--accent); border-color: var(--accent); }
-  .meldung { min-height: 1.4em; margin-top: 12px; color: var(--text-secondary); }
+  .karte { background: var(--karte); border-radius: 20px; padding: 28px 24px; }
+  .marke { font-weight: 800; font-size: 26px; letter-spacing: -0.5px; margin-bottom: 4px; }
+  .unter { color: var(--text2); margin-bottom: 20px; }
+  .form-label { color: var(--text2); font-size: 13px; font-weight: 600; }
+  .form-control { min-height: 44px; border: 1px solid transparent; border-radius: 12px; background: var(--flaeche); color: var(--text); }
+  .form-control:focus { border-color: var(--akzent); box-shadow: none; background: var(--flaeche); color: var(--text); }
+  .btn { min-height: 44px; border-radius: 999px; font-weight: 600; }
+  .btn-primary, .btn-primary:hover { background: var(--akzent); border-color: var(--akzent); color: var(--auf-akzent); }
+  .btn-link { color: var(--akzent); }
+  .btn-outline-secondary { border: 0; background: var(--flaeche); color: var(--text); }
+  .meldung { min-height: 1.4em; margin-top: 12px; color: var(--text2); }
   .meldung.fehler { color: var(--fehler); }
   #code { letter-spacing: 0.4em; font-size: 1.4rem; text-align: center; }
   [hidden] { display: none !important; }

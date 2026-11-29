@@ -163,6 +163,26 @@
     'POST /notiz-loeschen': (body) => rpc('dashboard_notiz_loeschen', { p_seite_id: body.seite_id }),
   };
 
+  // Dokumente (App-Repo …56_dashboard_dokumente): privater Bucket, Regeln in der Datenbank (nur Admins).
+  // Fehler tragen den HTTP-Status (409 = Datei gibt es schon).
+  async function speicher(aufruf) {
+    await bereit;
+    const { data, error } = await aufruf(db.storage.from('dashboard-dokumente'));
+    if (error) {
+      // statusCode ist der fachliche Code (z. B. "409"), status der HTTP-Status (dann 400).
+      const status = Number(error.statusCode ?? error.status) || 0;
+      if (status === 401) zumLogin();
+      throw Object.assign(new Error(error.message || 'Speicherfehler'), { status });
+    }
+    return data;
+  }
+  window.dashboardDokumente = {
+    liste: () => speicher((b) => b.list('', { limit: 1000, sortBy: { column: 'name', order: 'asc' } })),
+    hochladen: (name, datei, typ, ersetzen) => speicher((b) => b.upload(name, datei, { contentType: typ, upsert: ersetzen })),
+    laden: (name) => speicher((b) => b.download(name)),
+    loeschen: (name) => speicher((b) => b.remove([name])),
+  };
+
   function antwort(status, inhalt) {
     return { ok: status >= 200 && status < 300, status, json: async () => inhalt };
   }
