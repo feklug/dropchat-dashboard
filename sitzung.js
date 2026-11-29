@@ -3,7 +3,7 @@
 // 1. Prüft beim Öffnen: angemeldet und Admin (dashboard_ich)? Sonst zurück
 //    zum Login (index.html).
 // 2. dashboardFetch(url, optionen): leitet die Adressen, die dashboard.js
-//    aufruft ('/data.json', '/bonus-einstellungen' …), auf die
+//    aufruft ('/data.json', '/tracking.json' …), auf die
 //    Datenbankfunktionen aus dashboard/sql/dashboard_lesen.sql und
 //    dashboard_schreiben.sql um. Gibt ein Response-ähnliches Objekt zurück
 //    ({ ok, status, json() }).
@@ -120,45 +120,47 @@
     return { quelle: preise.quelle, stand: preise.stand, monate: mitRechnung, naechsterSprung };
   }
 
-  // Probelauf des bank-waechter für den nächsten Monatsletzten (Wiener Zeit),
-  // wie der Cron-Lauf, nur ohne Wirkung. Die Function lässt
-  // Dashboard-Admins nur den Probelauf zu – der trennt und pusht nichts.
-  async function simuliereTrennung() {
-    const heute = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Vienna' }).format(new Date());
-    const [jahr, monat] = heute.split('-').map(Number);
-    const monatsletzter = new Date(Date.UTC(jahr, monat, 0)).toISOString().slice(0, 10);
-    const { data, error } = await db.functions.invoke('bank-waechter', { body: { probelauf: true, heute: monatsletzter } });
-    if (error) {
-      const inhalt = await error.context?.json?.().catch(() => null);
-      throw new Error(inhalt?.fehler || error.message);
-    }
-    return data;
-  }
-
-  // Ganze Zahl oder null – null lässt die Datenbank mit der passenden
-  // Meldung ablehnen (wie Number.isInteger im alten Server).
-  const ganzzahl = (wert) => (Number.isInteger(wert) ? wert : null);
-
   // Endpunkte des alten Servers -> Datenbankfunktionen
   // (dashboard/sql/dashboard_lesen.sql, dashboard_schreiben.sql).
   const ENDPUNKTE = {
+    'GET /bestand.json': () => rpc('dashboard_bestand'),
+    'GET /onboarding.json': () => rpc('dashboard_onboarding'),
+    'POST /retention': (body) => rpc('dashboard_retention', {
+      p_modus: body.p_modus ?? 'kalender', p_chats_min: body.p_chats_min ?? 0,
+      p_chats_max: body.p_chats_max ?? null, p_quelle: body.p_quelle ?? 'alle',
+    }),
+    'POST /wachstum': (body) => rpc('dashboard_wachstum', {
+      p_chats_min: body.p_chats_min ?? 0, p_chats_max: body.p_chats_max ?? null, p_quelle: body.p_quelle ?? 'alle',
+    }),
     'GET /data.json': () => ladeDaten(),
     'GET /tracking.json': () => ladeTracking(),
     'GET /kosten.json': () => ladeKosten(),
-    'GET /trennung.json': () => rpc('dashboard_trennung'),
-    'GET /bonus.json': () => rpc('dashboard_bonus'),
     'GET /nutzerliste.json': () => rpc('dashboard_nutzerliste'),
-    'POST /trennung-vorschau': (body) => rpc('dashboard_trennung_vorschau', { p_tage: body.inaktiv_tage }),
+    'POST /nutzerliste': (body) => rpc('dashboard_nutzerliste', {
+      p_limit: body.p_limit ?? 100, p_vor: body.p_vor ?? null, p_vor_id: body.p_vor_id ?? null, p_suche: body.p_suche ?? '',
+    }),
+    'POST /anfragen': (body) => rpc('dashboard_anfragen', {
+      p_quelle: body.p_quelle, p_limit: body.p_limit ?? 100, p_vor: body.p_vor ?? null, p_vor_id: body.p_vor_id ?? null,
+    }),
     // Es gibt keinen Zwischenspeicher mehr: Neu laden = Seite neu laden.
     'POST /reload-data': async () => ({ ok: true }),
 
     'POST /markiere-bearbeitet': (body) => rpc('dashboard_markiere_bearbeitet', { p_quelle: body.quelle, p_eintrag_id: body.eintragId }),
+    // Wartungsmodus (…44_wartungsmodus): die eine Zeile ist für alle lesbar, die App liest sie genauso.
+    'GET /wartungsmodus.json': async () => {
+      const { data, error } = await db.from('app_config').select('wartungsmodus').eq('id', 1).single();
+      if (error) throw new Error(error.message || 'Wartungsmodus nicht geladen');
+      return data;
+    },
     'POST /setze-wartungsmodus': (body) => rpc('dashboard_setze_wartungsmodus', { p_aktiv: body.aktiv }),
-    'POST /speichere-trennung': (body) => rpc('dashboard_speichere_trennung', { p_tage: ganzzahl(body.inaktiv_tage) }),
-    'POST /simuliere-trennung': () => simuliereTrennung(),
-    'POST /bonus-einstellungen': (body) => rpc('dashboard_bonus_einstellungen', { p_werte: body }),
-    'POST /bonus-ablaufen': () => rpc('dashboard_bonus_ablaufen'),
-    'POST /bonus-ausbezahlt': (body) => rpc('dashboard_bonus_ausbezahlt', { p_chat_id: body.chat_id, p_ausbezahlt: body.ausbezahlt }),
+
+    // Notizen (…46_dashboard_notizen). stand = geaendert_am als Text, unverändert zurück (Mikrosekunden).
+    'POST /notizen': (body) => rpc('dashboard_notizen', { p_bereich: body.bereich }),
+    'POST /notiz-anlegen': (body) => rpc('dashboard_notiz_anlegen', { p_bereich: body.bereich }),
+    'POST /notiz-speichern': (body) => rpc('dashboard_notiz_speichern', {
+      p_seite_id: body.seite_id, p_titel: body.titel, p_inhalt: body.inhalt, p_stand: body.stand,
+    }),
+    'POST /notiz-loeschen': (body) => rpc('dashboard_notiz_loeschen', { p_seite_id: body.seite_id }),
   };
 
   function antwort(status, inhalt) {

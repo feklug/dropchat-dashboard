@@ -1,6 +1,18 @@
 // DropChat Dashboard (dashboard_live) – Auswertungen.
 // Daten kommen über dashboardFetch (sitzung.js) aus den Datenbankfunktionen
 // (dashboard/sql/dashboard_lesen.sql, dashboard_schreiben.sql).
+// Diagrammflächen ohne Diagramm oder ohne einen Wert über 0 zeigen „Noch keine Daten“ statt einer
+// leeren Fläche (CSS .chart-leer). Einmal pro Sekunde geprüft – so braucht keine Seite eigenen Code dafür.
+if (window.Chart?.getChart) {
+  const wert = (v) => (v && typeof v === 'object' ? v.y ?? v.x : v);
+  setInterval(() => {
+    for (const canvas of document.querySelectorAll('.chart-card canvas')) {
+      const chart = Chart.getChart(canvas);
+      const leer = !chart || !chart.data.datasets.some((d) => (d.data || []).some((v) => Number(wert(v)) > 0));
+      canvas.parentElement.classList.toggle('chart-leer', leer);
+    }
+  }, 1000);
+}
 const statusEl = document.getElementById('status-retention');
 const statusWachstumEl = document.getElementById('status-wachstum');
 const THEME_STORAGE_KEY = 'dropchat-dashboard-theme';
@@ -24,15 +36,17 @@ function zeigeFehler(nachricht) {
 }
 
 function zeigeSupportFehler(nachricht) {
-  const supportStatus = document.getElementById('support-data-status');
-  if (!supportStatus) return;
-  supportStatus.textContent = nachricht;
-  supportStatus.classList.add('error');
+  if (window.DASHBOARD_KONFIG?.apiVersion === 2) return;
+  for (const id of ['support-data-status', 'meldungen-data-status']) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    el.textContent = nachricht;
+    el.classList.add('error');
+  }
 }
 
 // ---------------------------------------------------------------
-// Sections ein-/ausklappbar machen (initial laut HTML; Inaktivitäts-
-// Trennung und Einstellungen offen, alle anderen geschlossen). Generisch,
+// Sections laut Anfangszustand im HTML ein-/ausklappbar machen. Generisch,
 // damit später weitere Sektionen ohne zusätzlichen JS-Code dazukommen.
 // ---------------------------------------------------------------
 // Unterseiten je Instrument (03 Internes / 04 Externes Marketing).
@@ -186,16 +200,21 @@ function setzeSupportZaehler(id, offen) {
 }
 
 function zeigeSupportOffen() {
-  let gesamt = 0;
+  let support = 0;
+  let meldungen = 0;
   for (const [bereich, schluessel] of Object.entries(supportEintraege)) {
     const offen = schluessel.filter((s) => !rohdaten.bearbeiteteMap.has(s)).length;
     setzeSupportZaehler(`support-offen-${bereich}`, offen);
-    gesamt += offen;
+    if (bereich === 'meldungen') meldungen += offen;
+    else support += offen;
   }
-  setzeSupportZaehler('support-offen', gesamt);
+  setzeSupportZaehler('support-offen', support);
+  setzeSupportZaehler('meldungen-offen', meldungen);
+  setzeSupportZaehler('betrieb-offen', support + meldungen);
 }
 
 function aktualisiereSupportDaten() {
+  if (window.DASHBOARD_KONFIG?.apiVersion === 2) return;
   const supportStatus = document.getElementById('support-data-status');
   if (!supportStatus) return;
 
@@ -245,9 +264,14 @@ function aktualisiereSupportDaten() {
   };
   zeigeSupportOffen();
 
-  const gesamt = nachTyp.problem.length + nachTyp.hilfe.length + nachTyp.feedback.length + meldungen.length;
+  const gesamt = nachTyp.problem.length + nachTyp.hilfe.length + nachTyp.feedback.length;
   supportStatus.classList.remove('error');
-  supportStatus.textContent = `${reports.length} Reports (${nachTyp.problem.length} Problem, ${nachTyp.hilfe.length} Hilfe, ${nachTyp.feedback.length} Feedback) · ${meldungen.length} Meldungen · ${gesamt} Einträge angezeigt`;
+  supportStatus.textContent = `${reports.length} Reports (${nachTyp.problem.length} Problem, ${nachTyp.hilfe.length} Hilfe, ${nachTyp.feedback.length} Feedback) · ${gesamt} Einträge angezeigt`;
+  const meldungenStatus = document.getElementById('meldungen-data-status');
+  if (meldungenStatus) {
+    meldungenStatus.classList.remove('error');
+    meldungenStatus.textContent = `${meldungen.length} Meldungen`;
+  }
 }
 
 // ---------------------------------------------------------------
@@ -255,47 +279,94 @@ function aktualisiereSupportDaten() {
 // Endpunkt (dashboard_nutzerliste), damit Telefonnummern nicht in rohdaten
 // landen. Namen sind Freitext – deshalb textContent.
 // ---------------------------------------------------------------
+// Overview lädt unabhängig von den Metriken. API 2 verwendet serverseitige Suche und Cursorseiten.
 let nutzerListe = [];
+let nutzerCursor = null;
+let nutzerGesamt = 0;
+let nutzerStand = 0;
+let nutzerLaedt = false;
+const nutzerApiNeu = window.DASHBOARD_KONFIG?.apiVersion === 2;
 
 function nutzerPasstZuSuche(nutzer, suche) {
   const begriff = suche.trim().toLowerCase();
   if (!begriff) return true;
-  if ((nutzer.anzeigename || '').toLowerCase().includes(begriff)) return true;
-  if ((nutzer.email || '').toLowerCase().includes(begriff)) return true;
-  // Nummern gehen auch mit "+", Leerzeichen oder führender 0 ("0664 123…").
+  if ([nutzer.anzeigename, nutzer.drop_tag, nutzer.username, nutzer.email].some((v) => (v || '').toLowerCase().includes(begriff))) return true;
   if (!/^[+\d\s()/-]+$/.test(begriff)) return false;
   const ziffern = begriff.replace(/\D/g, '').replace(/^0+/, '');
   return !!ziffern && (nutzer.telefon || '').includes(ziffern);
 }
 
 function zeichneNutzerListe() {
-  const treffer = nutzerListe.filter((n) => nutzerPasstZuSuche(n, document.getElementById('nutzer-suche').value));
+  const treffer = nutzerApiNeu ? nutzerListe : nutzerListe.filter((n) => nutzerPasstZuSuche(n, document.getElementById('nutzer-suche').value));
   document.getElementById('nutzer-liste').replaceChildren(...treffer.map((n) => {
     const zeile = document.createElement('tr');
-    for (const wert of [n.anzeigename, n.email, n.telefon && `+${n.telefon}`, formatiereSupportZeit(n.registriert_am)]) {
+    const tag = n.drop_tag || n.username;
+    const telefon = n.telefon && `+${n.telefon.replace(/^\+/, '')}`;
+    for (const wert of [n.anzeigename, tag && `€${tag}`, n.email, telefon,
+      formatiereSupportZeit(n.account_erstellt_am), formatiereSupportZeit(n.registriert_am)]) {
       zeile.insertCell().textContent = wert || '–';
     }
     return zeile;
   }));
-  document.getElementById('nutzer-leer').hidden = treffer.length > 0;
-  document.getElementById('nutzer-status').textContent = `${treffer.length} von ${nutzerListe.length} Nutzern`;
+  document.getElementById('nutzer-leer').hidden = nutzerLaedt || treffer.length > 0;
+  document.getElementById('nutzer-status').textContent = `${treffer.length} von ${nutzerGesamt} Nutzern${nutzerApiNeu ? ' geladen' : ''}`;
+  const mehr = document.getElementById('nutzer-mehr');
+  mehr.hidden = !nutzerCursor;
+  mehr.disabled = nutzerLaedt;
 }
 
-async function initialisiereNutzerListe() {
-  const statusEl = document.getElementById('nutzer-status');
+async function ladeNutzerListe(anhaengen, stand) {
+  const status = document.getElementById('nutzer-status');
+  const suche = document.getElementById('nutzer-suche').value.trim();
+  nutzerLaedt = true;
+  document.getElementById('nutzer-mehr').disabled = true;
+  status.classList.remove('error');
+  status.textContent = 'Lade Nutzer…';
   try {
-    const res = await dashboardFetch('/nutzerliste.json', { cache: 'no-store' });
-    const daten = await res.json().catch(() => ({}));
+    const res = nutzerApiNeu
+      ? await dashboardFetch('/nutzerliste', {
+        method: 'POST', body: JSON.stringify({ p_limit: 100, p_suche: suche,
+          p_vor: anhaengen ? nutzerCursor?.zeit : null, p_vor_id: anhaengen ? nutzerCursor?.id : null }),
+      })
+      : await dashboardFetch('/nutzerliste.json');
+    const daten = await res.json();
+    if (stand !== nutzerStand) return;
     if (!res.ok) throw new Error(daten.error || String(res.status));
-    nutzerListe = daten;
-    document.getElementById('stat-nutzer-anzahl').textContent = String(nutzerListe.length);
-    document.getElementById('nutzer-suche').addEventListener('input', zeichneNutzerListe);
+    const seite = nutzerApiNeu ? daten.eintraege : daten;
+    if (!Array.isArray(seite) || (nutzerApiNeu && !Number.isInteger(daten.gesamt))) throw new Error('Ungültige Nutzerliste.');
+    nutzerListe = anhaengen ? [...new Map([...nutzerListe, ...seite].map((n) => [n.account_id, n])).values()] : seite;
+    nutzerCursor = nutzerApiNeu ? daten.naechster_cursor : null;
+    nutzerGesamt = nutzerApiNeu ? daten.gesamt : seite.length;
+    if (!suche) document.getElementById('stat-nutzer-anzahl').textContent = String(nutzerGesamt);
+    nutzerLaedt = false;
     zeichneNutzerListe();
   } catch (err) {
+    if (stand !== nutzerStand) return;
     console.error('Nutzerliste nicht geladen:', err);
-    statusEl.textContent = `Nutzerliste nicht geladen: ${err.message}`;
-    statusEl.classList.add('error');
+    status.textContent = `Nutzerliste nicht geladen: ${err.message}`;
+    status.classList.add('error');
+    nutzerLaedt = false;
+    document.getElementById('nutzer-mehr').disabled = false;
   }
+}
+
+function initialisiereNutzerListe() {
+  let timer;
+  document.getElementById('nutzer-suche').addEventListener('input', () => {
+    if (!nutzerApiNeu) return zeichneNutzerListe();
+    clearTimeout(timer);
+    const stand = ++nutzerStand;
+    nutzerCursor = null;
+    nutzerListe = [];
+    nutzerLaedt = true;
+    zeichneNutzerListe();
+    document.getElementById('nutzer-status').textContent = 'Suche…';
+    timer = setTimeout(() => void ladeNutzerListe(false, stand), 250);
+  });
+  document.getElementById('nutzer-mehr').addEventListener('click', () => {
+    if (!nutzerLaedt && nutzerCursor) void ladeNutzerListe(true, nutzerStand);
+  });
+  return ladeNutzerListe(false, ++nutzerStand);
 }
 
 function tagKey(isoZeit) {
@@ -317,8 +388,8 @@ function erstelleDualSlider(container, { max, onChange }) {
   container.innerHTML = `
     <div class="slider-track"></div>
     <div class="slider-fill"></div>
-    <input type="range" class="range-min" min="${min}" max="${max}" value="${min}" />
-    <input type="range" class="range-max" min="${min}" max="${max}" value="${max}" />
+    <input type="range" class="range-min" aria-label="Minimale Chatanzahl" min="${min}" max="${max}" value="${min}" />
+    <input type="range" class="range-max" aria-label="Maximale Chatanzahl" min="${min}" max="${max}" value="${max}" />
   `;
   const fill = container.querySelector('.slider-fill');
   const inputMin = container.querySelector('.range-min');
@@ -344,6 +415,13 @@ function erstelleDualSlider(container, { max, onChange }) {
   inputMax.addEventListener('input', handleChange);
   aktualisiereOptik();
   onChange(min, max);
+  // Neue Datenbereiche anzeigen, ohne dadurch einen weiteren Filterabruf auszulösen.
+  return { setzeGrenzen(maxNeu, lo, hi) {
+    max = maxNeu;
+    inputMin.max = inputMax.max = String(max);
+    inputMin.value = String(lo); inputMax.value = String(hi);
+    aktualisiereOptik();
+  } };
 }
 
 function erstelleTriStateSlider(container, tickContainer, { onChange }) {
@@ -369,7 +447,7 @@ function erstelleTriStateSlider(container, tickContainer, { onChange }) {
 // Daten laden & aufbereiten
 // ---------------------------------------------------------------
 let rohdaten = null;
-let filterState = { screen: 'app', modus: 'kalender', nenner: 'alle', bank: 'alle', chatsMin: 0, chatsMax: Infinity, quelle: 'alle' };
+let filterState = { modus: 'kalender', chatsMin: 0, chatsMax: Infinity, quelle: 'alle' };
 let chartOeffnungen = null;
 let chartMinuten = null;
 let trackingRegistrierungen = null;
@@ -555,17 +633,16 @@ async function ladeDaten() {
 }
 
 function berechneKohorte() {
-  const { screenBesuche, bankConnectionAn, chatAnzahl, accounts, quelleProPerson } = rohdaten;
-  const { bank, chatsMin, chatsMax, quelle } = filterState;
+  const { screenBesuche, chatAnzahl, accounts, quelleProPerson } = rohdaten;
+  const { chatsMin, chatsMax, quelle } = filterState;
   const registrierungen = (trackingRegistrierungen || accounts).filter((a) => {
     if (!a.created_at) return false;
     if (quelle !== 'alle' && (quelleProPerson.get(a.person_id) || 'sonstiges') !== quelle) return false;
     const chats = chatAnzahl.get(a.person_id) || 0;
-    const verbunden = bankConnectionAn.get(a.person_id) || false;
-    return chats >= chatsMin && chats <= chatsMax
-      && (bank === 'alle' || (bank === 'an' ? verbunden : !verbunden));
+    return chats >= chatsMin && chats <= chatsMax;
   });
-  return TrackingMetriken.berechne({ besuche: screenBesuche, registrierungen, ...filterState });
+  // Retention gilt immer für die ganze App und alle berücksichtigten registrierten Nutzer.
+  return TrackingMetriken.berechne({ besuche: screenBesuche, registrierungen, screen: 'app', nenner: 'alle', modus: filterState.modus });
 }
 
 // ---------------------------------------------------------------
@@ -643,7 +720,7 @@ function zeichneCharts() {
     return;
   }
   statusEl.classList.remove('error');
-  statusEl.textContent = `${kalender ? 'Kalendertage' : 'Kohortentage ab Tag 0'} · Durchschnitt über ${filterState.nenner === 'aktiv' ? 'aktive Nutzer der ausgewählten Seite' : 'alle berücksichtigten registrierten Nutzer'} · ${labels.at(-1)}: ${nutzerAnzahl.at(-1)} Nutzer`;
+  statusEl.textContent = `${kalender ? 'Kalendertage' : 'Kohortentage ab Tag 0'} · Durchschnitt über alle berücksichtigten registrierten Nutzer · ${labels.at(-1)}: ${nutzerAnzahl.at(-1)} Nutzer`;
 
   const oeffnungenConfig = {
     type: 'bar',
@@ -693,12 +770,12 @@ function zeichneCharts() {
 // bei Retention) – andere Zählweise, weil hier kein Pro-Kohorten-Alter
 // gemeint ist, sondern schlicht der Kalendertag seit Projektstart.
 // ---------------------------------------------------------------
-let wachstumFilterState = { bank: 'alle', chatsMin: 0, chatsMax: Infinity, uni: 'alle', quelle: 'alle' };
+let wachstumFilterState = { chatsMin: 0, chatsMax: Infinity, quelle: 'alle' };
 let chartWachstum = null;
 
 function berechneWachstum() {
-  const { accounts, bankConnectionAn, chatAnzahl, universitaetProPerson, tag0Global } = rohdaten;
-  const { bank: bankFilter, chatsMin, chatsMax, uni: uniFilter, quelle: quelleFilter } = wachstumFilterState;
+  const { accounts, chatAnzahl, tag0Global } = rohdaten;
+  const { chatsMin, chatsMax, quelle: quelleFilter } = wachstumFilterState;
   const { quelleProPerson } = rohdaten;
 
   if (!tag0Global) return { tage: [], neueNutzer: [] };
@@ -711,14 +788,9 @@ function berechneWachstum() {
     if (!a.created_at) continue;
     const personId = a.person_id;
 
-    const bankAn = bankConnectionAn.get(personId) || false;
-    if (bankFilter === 'an' && !bankAn) continue;
-    if (bankFilter === 'aus' && bankAn) continue;
-
     const anzahlChats = chatAnzahl.get(personId) || 0;
     if (anzahlChats < chatsMin || anzahlChats > chatsMax) continue;
 
-    if (uniFilter !== 'alle' && (universitaetProPerson.get(personId) || null) !== uniFilter) continue;
     if (quelleFilter !== 'alle' && (quelleProPerson.get(personId) || 'sonstiges') !== quelleFilter) continue;
 
     const offset = tageZwischen(tag0Global, tagKey(a.created_at));
@@ -993,7 +1065,7 @@ function zeigeOsFreigabenAnteil() {
 }
 
 // ---------------------------------------------------------------
-// Onboarding-Funnel "Registrieren Teil 1". Gezählt wird pro Schritt
+// Onboarding-Funnel „Registrierung“. Gezählt wird pro Schritt
 // die Anzahl EINDEUTIGER onboarding_id (nicht Zeilen – ein Schritt
 // kann theoretisch mehrfach geloggt sein, siehe lib/onboardingTracking.ts,
 // zählt aber nur einmal pro Person/Gerät). onboarding_id existiert
@@ -1001,16 +1073,15 @@ function zeigeOsFreigabenAnteil() {
 // dieser Funnel Abbrüche ab, die screen_besuch (erst ab echtem Login)
 // gar nicht sehen könnte.
 // ---------------------------------------------------------------
+// Ereignisse müssen im jeweiligen Schritt unter derselben Onboarding-ID protokolliert werden.
+// Der alte Abschluss „registrieren_teil_1_beendet“ liegt vor der Bankverbindung und zählt hier nicht als Abschluss.
 const ONBOARDING_FUNNEL_SCHRITTE = [
   { key: 'telefonnummer_eingegeben', label: 'Telefonnummer eingegeben' },
   { key: 'telefonnummer_verifiziert', label: 'Telefonnummer verifiziert' },
-  { key: 'profilbild_hinzugefuegt', label: 'Profilbild hinzugefügt' },
-  { key: 'name_hinzugefuegt', label: 'Name hinzugefügt' },
-  { key: 'username_veraendert', label: 'Username verändert' },
-  { key: 'konto_erstellt', label: 'Konto erstellt' },
-  { key: 'kontakte_freigegeben', label: 'Kontakte freigegeben' },
-  { key: 'erster_chat_geoeffnet', label: 'Erster Chat geöffnet' },
-  { key: 'registrieren_teil_1_beendet', label: 'Registrieren Teil 1 beendet' },
+  { key: 'passwort_gesetzt', label: 'Passwort gesetzt' },
+  { key: 'bank_gewaehlt', label: 'Bank ausgewählt' },
+  { key: 'bank_verbunden', label: 'Bank verbunden' },
+  { key: 'registrierung_beendet', label: 'Registrierung beendet' },
 ];
 let chartOnboarding = null;
 
@@ -1155,10 +1226,8 @@ function berechneChatHealthKennzahlen() {
   const gesamt = accounts.length;
   if (gesamt === 0) return null;
 
-  // Alle Mitglieder je Einzelchat – status vom chat_member spielt
-  // bewusst nirgends in dieser Funktion eine Rolle (auf Wunsch: ob
-  // jemand z. B. eine Einladung noch nicht angenommen hat, zählt
-  // trotzdem als Chat-Mitgliedschaft).
+  // Für die Strukturkennzahlen zählen alle Mitgliedschaften, auch noch nicht
+  // angenommene Einladungen. Archivierte Chats werden zusätzlich separat gezählt.
   const alleMitgliederProEinzelChat = new Map();
   for (const cm of chatMembers) {
     if (chatTypById.get(cm.chat_id) !== 'einzel') continue;
@@ -1169,8 +1238,10 @@ function berechneChatHealthKennzahlen() {
   const einzelProPerson = new Map();
   const gruppenProPerson = new Map();
   const mitgliederProGruppenChat = new Map();
+  const archiviertProPerson = new Map();
 
   for (const cm of chatMembers) {
+    if (cm.status === 'archiviert') archiviertProPerson.set(cm.person_id, (archiviertProPerson.get(cm.person_id) || 0) + 1);
     const typ = chatTypById.get(cm.chat_id);
     if (typ === 'einzel') {
       einzelProPerson.set(cm.person_id, (einzelProPerson.get(cm.person_id) || 0) + 1);
@@ -1193,10 +1264,8 @@ function berechneChatHealthKennzahlen() {
     }
   }
 
-  const entferntProPerson = new Map();
   const blockiertProPerson = new Map();
   for (const f of friendships) {
-    if (f.status === 'entfernt') entferntProPerson.set(f.besitzer_person_id, (entferntProPerson.get(f.besitzer_person_id) || 0) + 1);
     if (f.status === 'blockiert') blockiertProPerson.set(f.besitzer_person_id, (blockiertProPerson.get(f.besitzer_person_id) || 0) + 1);
   }
 
@@ -1216,7 +1285,7 @@ function berechneChatHealthKennzahlen() {
     gruppenProNutzer: avgProNutzer(gruppenProPerson),
     mitgliederProGruppe: mitgliederProGruppeAvg,
     schattenchatsProNutzer: avgProNutzer(schattenchatsProPerson),
-    entferntProNutzer: avgProNutzer(entferntProPerson),
+    archivierteChatsProNutzer: avgProNutzer(archiviertProPerson),
     blockiertProNutzer: avgProNutzer(blockiertProPerson),
     forderungMitDropAnteil,
     forderungMitDrop,
@@ -1239,7 +1308,7 @@ function zeigeChatHealthKennzahlen() {
   document.getElementById('stat-gruppen-pro-nutzer').textContent = k.gruppenProNutzer.toFixed(1);
   document.getElementById('stat-mitglieder-pro-gruppe').textContent = k.mitgliederProGruppe.toFixed(1);
   document.getElementById('stat-schattenchats-pro-nutzer').textContent = k.schattenchatsProNutzer.toFixed(1);
-  document.getElementById('stat-entfernte-pro-nutzer').textContent = k.entferntProNutzer.toFixed(1);
+  document.getElementById('stat-archivierte-chats-pro-nutzer').textContent = k.archivierteChatsProNutzer.toFixed(1);
   document.getElementById('stat-blockierte-pro-nutzer').textContent = k.blockiertProNutzer.toFixed(1);
 
   const forderungEl = document.getElementById('stat-forderung-mit-drop');
@@ -1249,8 +1318,6 @@ function zeigeChatHealthKennzahlen() {
 
 const CHATHEALTH_KATEGORIEN = {
   alles: 'Nachrichten', text: 'Text', forderung: 'Forderungen', zahlung: 'Zahlungen',
-  erinnerung: 'Erinnerungen', ueberweisung_bestaetigt: 'Bestätigte Überweisungen',
-  manuelle_korrektur: 'Manuelle Korrekturen',
 };
 let chatHealthFilterState = { kategorie: 'alles' };
 let chartChatHealth = null;
@@ -1362,18 +1429,16 @@ const BANK_STUFEN = {
   registrieren_teil_2: [
     ...BANK_STUFEN_GEMEINSAM,
     // Nur mit Feed (FEED_AKTIV) – ohne Ereignisse blendet berechneBankHealth sie aus.
-    { key: 'drop_schritt_1', label: 'Drop 1: Was ist ein Drop?' },
-    { key: 'drop_schritt_2', label: 'Drop 2: Was darf Drop werden?' },
-    { key: 'drop_schritt_3', label: 'Drop 3: Wer darf sie sehen?' },
+    { key: 'drop_schritt_1', label: 'Ausgang 1: Was ist ein Ausgang?' },
+    { key: 'drop_schritt_2', label: 'Ausgang 2: Was kann als Ausgang geteilt werden?' },
+    { key: 'drop_schritt_3', label: 'Ausgang 3: Wer darf ihn sehen?' },
     { key: 'beendet', label: 'Ablauf abgeschlossen' },
   ],
   reauthentifizieren: [...BANK_STUFEN_GEMEINSAM, { key: 'beendet', label: 'Ablauf abgeschlossen' }],
 };
 
 let chartBankTageTeil2 = null;
-let chartBankScreensTeil2 = null;
 let chartBankTageReauth = null;
-let chartBankScreensReauth = null;
 
 /** Ereignisse je Person zeitlich sortiert in Durchläufe schneiden. */
 function bankDurchlaeufe(events) {
@@ -1528,96 +1593,6 @@ function zeichneBankTage(canvasId, tabellenId, daten, altesChart) {
   return neu;
 }
 
-/** Waagerechte Balken: wie viele Durchläufe endeten auf welcher Stufe? */
-function zeichneBankScreens(canvasId, tabellenId, daten, altesChart) {
-  const tabelle = document.getElementById(tabellenId);
-  if (daten.durchlaeufe === 0) {
-    if (altesChart) altesChart.destroy();
-    if (tabelle) tabelle.innerHTML = '<p style="color:var(--text-muted);font-size:12.5px;">Keine Daten.</p>';
-    return null;
-  }
-
-  const anteile = daten.weiteste.map((n) => (daten.durchlaeufe ? n / daten.durchlaeufe : 0));
-  const direktLabelPlugin = {
-    id: 'direktLabelBank' + canvasId,
-    afterDatasetsDraw(chart) {
-      const { ctx } = chart;
-      const meta = chart.getDatasetMeta(0);
-      const labels = chart.data.datasets[0].direktLabels || [];
-      ctx.save();
-      ctx.fillStyle = css('--text-primary');
-      ctx.font = '600 12px system-ui, -apple-system, sans-serif';
-      ctx.textBaseline = 'middle';
-      ctx.textAlign = 'left';
-      meta.data.forEach((bar, i) => ctx.fillText(labels[i] ?? '', bar.x + 8, bar.y));
-      ctx.restore();
-    },
-  };
-
-  const config = {
-    type: 'bar',
-    data: {
-      labels: daten.stufen.map((st) => st.label),
-      datasets: [{
-        data: daten.weiteste,
-        direktLabels: daten.weiteste.map((n, i) => `${n} (${Math.round(anteile[i] * 100)}%)`),
-        backgroundColor: css('--series-7'),
-        borderRadius: 4,
-        barPercentage: 0.6,
-      }],
-    },
-    options: {
-      indexAxis: 'y',
-      responsive: true,
-      maintainAspectRatio: false,
-      layout: { padding: { right: 70 } },
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          backgroundColor: css('--surface-1'),
-          titleColor: css('--text-muted'),
-          bodyColor: css('--text-primary'),
-          bodyFont: { weight: 'bold' },
-          borderColor: css('--border'),
-          borderWidth: 1,
-          padding: 10,
-          displayColors: false,
-          callbacks: {
-            label: (item) =>
-              `${item.raw} Durchläufe endeten hier (${Math.round(anteile[item.dataIndex] * 100)}% aller Durchläufe)`,
-          },
-        },
-      },
-      scales: {
-        x: {
-          beginAtZero: true,
-          title: { display: true, text: 'Durchläufe, die hier endeten', color: css('--text-muted'), font: { size: 11 } },
-          grid: { color: css('--gridline') },
-          ticks: { color: css('--text-muted'), font: { size: 11 }, precision: 0 },
-          border: { display: false },
-        },
-        y: {
-          grid: { display: false },
-          ticks: { color: css('--text-primary'), font: { size: 12 } },
-          border: { color: css('--baseline') },
-        },
-      },
-    },
-    plugins: [direktLabelPlugin],
-  };
-
-  if (altesChart) altesChart.destroy();
-  const neu = new Chart(document.getElementById(canvasId), config);
-
-  if (tabelle) {
-    const zeilen = daten.stufen
-      .map((st, i) => `<tr><td>${st.label}</td><td>${daten.weiteste[i]}</td><td>${Math.round(anteile[i] * 100)}%</td></tr>`)
-      .join('');
-    tabelle.innerHTML = `<table><thead><tr><th>Weitester Screen</th><th>Durchläufe</th><th>Anteil</th></tr></thead><tbody>${zeilen}</tbody></table>`;
-  }
-  return neu;
-}
-
 function zeichneBankHealth() {
   const { proFlow, getrenntUnbekannt, durchlaeufeGesamt, mitFehler, fehlerArten } = berechneBankHealth();
   const teil2 = proFlow.registrieren_teil_2;
@@ -1634,11 +1609,7 @@ function zeichneBankHealth() {
     if (titel) el.title = titel;
   };
   setze('stat-bank-aktiv', String(aktiv));
-  setze('stat-bank-neu-teil2', String(teil2.verbundenGesamt));
-  setze('stat-bank-getrennt-teil2', String(teil2.getrenntGesamt));
-  setze('stat-bank-neu-reauth', String(reauth.verbundenGesamt));
-  setze('stat-bank-getrennt-reauth', String(reauth.getrenntGesamt));
-  // Abschlussquote von Teil 2: Durchläufe, die eine Bank erreicht haben,
+  // Abschlussquote der Registrierung: Durchläufe, die eine Bank erreicht haben,
   // geteilt durch alle gezählten Durchläufe. "Erreicht" heisst: weiteste
   // Stufe ist bank_verbunden ODER eine der Stufen danach.
   const indexVerbunden = teil2.stufen.findIndex((st) => st.key === 'bank_verbunden');
@@ -1665,16 +1636,14 @@ function zeichneBankHealth() {
   } else {
     statusEl.classList.remove('error');
     statusEl.textContent =
-      `${durchlaeufeGesamt} Durchläufe · Registrierung Teil 2: ${teil2.durchlaeufe} ` +
+      `${durchlaeufeGesamt} Durchläufe · Registrierung: ${teil2.durchlaeufe} ` +
       `(${teil2.verbundenGesamt} verbunden, ${teil2.getrenntGesamt} getrennt) · ` +
       `Reauthentifizieren: ${reauth.durchlaeufe} ` +
       `(${reauth.verbundenGesamt} verbunden, ${reauth.getrenntGesamt} getrennt)`;
   }
 
   chartBankTageTeil2 = zeichneBankTage('chart-bank-tage-teil2', 'table-bank-tage-teil2', teil2, chartBankTageTeil2);
-  chartBankScreensTeil2 = zeichneBankScreens('chart-bank-screens-teil2', 'table-bank-screens-teil2', teil2, chartBankScreensTeil2);
   chartBankTageReauth = zeichneBankTage('chart-bank-tage-reauth', 'table-bank-tage-reauth', reauth, chartBankTageReauth);
-  chartBankScreensReauth = zeichneBankScreens('chart-bank-screens-reauth', 'table-bank-screens-reauth', reauth, chartBankScreensReauth);
 
   // Nicht zuordenbare Trennungen offen ausweisen, statt sie einem der
   // beiden Abläufe zuzuschlagen.
@@ -1692,7 +1661,7 @@ function zeichneBankHealth() {
   }
 }
 
-// ── 06 Drops & Eingänge ────────────────────────────────────────────────
+// ── 06 Ausgänge und Eingänge ────────────────────────────────────────────────
 let chartDropsKategorien = null;
 let chartEingangZuordnung = null;
 
@@ -1715,7 +1684,7 @@ function berechneDropHealth() {
     .slice(0, 8);
 
   const eingangAktiv = eingaenge.filter((e) => e.status !== 'geloescht');
-  const zuordnung = [['offen', 'Offen'], ['zugeordnet', 'Zugeordnet'], ['ignoriert', 'Ignoriert']]
+  const zuordnung = [['offen', 'Offen'], ['zugeordnet', 'Zugeordnet']]
     .map(([key, label]) => ({ label, wert: eingangAktiv.filter((e) => e.match_status === key).length }));
   const nutzerMitEingang = new Set(eingangAktiv.map((e) => e.account_id));
 
@@ -1797,7 +1766,7 @@ function zeichneAnteilBalken(canvasId, tabellenId, eintraege, basis, achsenText,
   const neu = new Chart(document.getElementById(canvasId), config);
   if (tabelle) {
     const zeilen = eintraege
-      .map((e) => `<tr><td>${e.label}</td><td>${e.wert}</td><td>${prozent(e.wert, basis)}%</td></tr>`)
+      .map((e) => `<tr><td>${htmlEscape(e.label)}</td><td>${e.wert}</td><td>${prozent(e.wert, basis)}%</td></tr>`)
       .join('');
     tabelle.innerHTML = `<table><thead><tr><th></th><th>Anzahl</th><th>Anteil (von ${basis})</th></tr></thead><tbody>${zeilen}</tbody></table>`;
   }
@@ -1828,86 +1797,17 @@ function zeichneDropHealth() {
   setze('stat-eingang-pro-nutzer', d.nutzerMitEingang.size ? (d.eingangAktiv.length / d.nutzerMitEingang.size).toFixed(1) : '–');
 
   if (d.drops.length === 0) {
-    statusEl.textContent = 'Noch keine Drops. Sie entstehen, sobald jemand seine Bank verbindet.';
+    statusEl.textContent = 'Noch keine Ausgänge. Sie entstehen, sobald jemand seine Bank verbindet.';
     statusEl.classList.add('error');
   } else {
     statusEl.classList.remove('error');
     statusEl.textContent =
-      `${d.aktiv.length} Drops von ${d.nutzerMitDrops.size} Nutzern (${d.sichtbar.length} sichtbar) · ` +
+      `${d.aktiv.length} ${d.aktiv.length === 1 ? 'Ausgang' : 'Ausgänge'} von ${d.nutzerMitDrops.size} Nutzern (${d.sichtbar.length} sichtbar) · ` +
       `${d.eingangAktiv.length} Eingänge von ${d.nutzerMitEingang.size} Nutzern`;
   }
 
-  chartDropsKategorien = zeichneAnteilBalken('chart-drops-kategorien', 'table-drops-kategorien', d.kategorien, d.aktiv.length, 'Drops', chartDropsKategorien);
+  chartDropsKategorien = zeichneAnteilBalken('chart-drops-kategorien', 'table-drops-kategorien', d.kategorien, d.aktiv.length, 'Ausgänge', chartDropsKategorien);
   chartEingangZuordnung = zeichneAnteilBalken('chart-eingang-zuordnung', 'table-eingang-zuordnung', d.zuordnung, d.eingangAktiv.length, 'Eingänge', chartEingangZuordnung);
-}
-
-// ---------------------------------------------------------------
-// Bonusprogramm → Signale: Wann könnte der Bonus aus? Alles aus rohdaten
-// (Metrik-Daten). Signale 1, 2 und 4 schauen auf die letzten 2 Tage, damit
-// sich schnell entscheiden lässt; Signal 3 braucht 4 Wochen Abstand.
-// ---------------------------------------------------------------
-function zeichneBonusSignale() {
-  if (!rohdaten) return;
-  const { accounts, quelleProPerson, bankConnectionAn, screenBesuche, universitaetProPerson, kontakteBeiRegistrierung } = rohdaten;
-  const jetzt = Date.now();
-  const TAG = 86400000;
-  const alterTage = (iso) => (jetzt - new Date(iso).getTime()) / TAG;
-  const pct = (teil, ganz) => (ganz ? `${prozent(teil, ganz)}%` : '–');
-  const setze = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
-
-  // 1 · Neuanmeldungen ohne Bonus
-  const aktiviert = accounts.filter((a) => a.created_at && bankConnectionAn.get(a.person_id));
-  const fenster = (von, bis) => aktiviert.filter((a) => alterTage(a.created_at) >= von && alterTage(a.created_at) < bis);
-  const jetzt4 = fenster(0, 2);
-  const vorher4 = fenster(2, 4);
-  const ohneBonus = (liste) => liste.filter((a) => quelleProPerson.get(a.person_id) !== 'bonus').length;
-  setze('sig-ohne-bonus', pct(ohneBonus(jetzt4), jetzt4.length));
-  setze('sig-ohne-bonus-label', `kamen nicht über eine Bonusgruppe (letzte 2 Tage, ${ohneBonus(jetzt4)} von ${jetzt4.length})`);
-  setze('sig-ohne-bonus-vorher', pct(ohneBonus(vorher4), vorher4.length));
-  const QUELLEN = [['bonus', 'Bonusgruppe'], ['schattengruppe', 'Schattengruppe'], ['schattenchat', 'Schattenchat'], ['sonstiges', 'Sonstiges']];
-  const anzahl = (liste, q) => liste.filter((a) => (quelleProPerson.get(a.person_id) || 'sonstiges') === q).length;
-  document.getElementById('sig-quellen').innerHTML = `<thead><tr><th>Quelle</th><th>letzte 2 Tage</th><th>2 Tage davor</th></tr></thead><tbody>${
-    QUELLEN.map(([q, label]) => `<tr><td>${label}</td><td>${anzahl(jetzt4, q)} (${pct(anzahl(jetzt4, q), jetzt4.length)})</td><td>${anzahl(vorher4, q)} (${pct(anzahl(vorher4, q), vorher4.length)})</td></tr>`).join('')
-  }</tbody>`;
-
-  // 2 · Neue Nutzer finden Freunde vor
-  const gemessen = (kontakteBeiRegistrierung || []).filter((z) => alterTage(z.erfasst_am) < 2);
-  const mind1 = gemessen.filter((z) => z.anzahl >= 1).length;
-  setze('sig-vorfinden', gemessen.length ? pct(mind1, gemessen.length) : '–');
-  setze('sig-vorfinden-label', gemessen.length
-    ? `finden mindestens 1 Kontakt vor (letzte 2 Tage, ${mind1} von ${gemessen.length})`
-    : 'finden mindestens 1 Kontakt vor – noch keine Messung');
-
-  // 3 · Aktiv in Woche 4 (Tag 22–28 nach der Registrierung)
-  const besuche = new Map();
-  for (const b of screenBesuche || []) {
-    if (!b.geoeffnet_am) continue;
-    if (!besuche.has(b.person_id)) besuche.set(b.person_id, []);
-    besuche.get(b.person_id).push(new Date(b.geoeffnet_am).getTime());
-  }
-  const altGenug = accounts.filter((a) => a.created_at && alterTage(a.created_at) >= 28);
-  const inWoche4 = (a) => {
-    const start = new Date(a.created_at).getTime();
-    return (besuche.get(a.person_id) || []).some((t) => t >= start + 21 * TAG && t < start + 28 * TAG);
-  };
-  const bonusKohorte = altGenug.filter((a) => quelleProPerson.get(a.person_id) === 'bonus');
-  const andere = altGenug.filter((a) => quelleProPerson.get(a.person_id) !== 'bonus');
-  const aktivBonus = bonusKohorte.filter(inWoche4).length;
-  const aktivAndere = andere.filter(inWoche4).length;
-  setze('sig-aktiv-bonus', pct(aktivBonus, bonusKohorte.length));
-  setze('sig-aktiv-bonus-label', `Bonusgruppe: in Woche 4 aktiv (${aktivBonus} von ${bonusKohorte.length})`);
-  setze('sig-aktiv-organisch', pct(aktivAndere, andere.length));
-  setze('sig-aktiv-organisch-label', `alle anderen: in Woche 4 aktiv (${aktivAndere} von ${andere.length})`);
-
-  // 4 · WU-Durchdringung
-  const wu = accounts.filter((a) => (universitaetProPerson.get(a.person_id) || '').toLowerCase().startsWith('wu'));
-  setze('sig-wu', wu.length);
-  setze('sig-wu-bank', pct(wu.filter((a) => bankConnectionAn.get(a.person_id)).length, wu.length));
-  setze('sig-wu-neu', wu.filter((a) => a.created_at && alterTage(a.created_at) < 2).length);
-
-  const status = document.getElementById('sig-status');
-  status.classList.remove('error');
-  status.textContent = `Stand ${datumWien(new Date().toISOString())} · aus den Metrik-Daten`;
 }
 
 // 03 Internes Marketing → Gesamt: Kontakte mit Konto beim Registrieren.
@@ -1942,6 +1842,11 @@ function zeichneFreundeVorfinden() {
 }
 
 function zeichneAlleChartsNeu() {
+  if (nutzerApiNeu) {
+    window.dispatchEvent(new Event('dashboard-theme-geaendert'));
+    zeichneKostenChart();
+    return;
+  }
   if (!rohdaten) return;
   zeichneCharts();
   zeichneWachstumChart();
@@ -1953,26 +1858,26 @@ function zeichneAlleChartsNeu() {
   zeichneDropHealth();
   zeichneGruppenChart();
   zeichneFreundeVorfinden();
-  zeichneBonusSignale();
   zeichneKostenChart();
-  zeichneBonusCharts();
 }
 
 function aktualisiereChartGroessen() {
+  window.dispatchEvent(new Event('dashboard-groessen-geaendert'));
   [
     chartOeffnungen, chartMinuten, chartWachstum, chartOrganisch,
     chartOnboarding, chartChatHealth,
     chartEinladungen, chartVorfinden,
-    chartGruppen, chartKosten, chartBonTage, chartBonGroesse,
-    // Bank Health liegt im Blatt "finAPI", das beim Laden versteckt ist.
-    chartBankTageTeil2, chartBankScreensTeil2, chartBankTageReauth, chartBankScreensReauth,
+    chartGruppen, chartKosten,
+    // Bank Health ist Metrik 08 und beim Laden versteckt.
+    chartBankTageTeil2, chartBankTageReauth,
     chartDropsKategorien, chartEingangZuordnung,
   ].filter(Boolean).forEach((chart) => chart.resize());
 }
 
-// Reihenfolge wie in der Seitenleiste. "metriken" hat keine eigene Seite:
-// Dort zeigt das Blatt immer genau eine Metrik (01–07).
-const BLAETTER = ['overview', 'metriken', 'bonus', 'finapi', 'support', 'einstellungen'];
+// Jede Seite ist ein Blatt (data-dashboard-sheet). "metriken" zeigt immer
+// genau eine Metrik (01–07). Die Seitenleiste gruppiert die Blätter in
+// aufklappbare Überkategorien (.seiten-gruppe + .seiten-unterliste).
+const BLAETTER = [...document.querySelectorAll('[data-dashboard-sheet]')].map((s) => s.dataset.dashboardSheet);
 const ERSTE_METRIK = 'retention';
 
 function zielAusHash() {
@@ -1985,9 +1890,9 @@ function zielAusHash() {
   return { blatt: blatt ?? 'overview' };
 }
 
-function setzeMetrikenListe(offen) {
-  document.getElementById('metriken-liste').hidden = !offen;
-  document.getElementById('tab-metriken').setAttribute('aria-expanded', String(offen));
+function setzeGruppe(knopf, offen) {
+  document.getElementById(knopf.getAttribute('aria-controls')).hidden = !offen;
+  knopf.setAttribute('aria-expanded', String(offen));
 }
 
 function setzeSeitenleiste(offen) {
@@ -2000,24 +1905,33 @@ function setzeAktivesBlatt(name, { metrik = ERSTE_METRIK, updateUrl = true } = {
   const aktivesBlatt = BLAETTER.includes(name) ? name : 'overview';
   const istMetrik = aktivesBlatt === 'metriken';
   const adresse = istMetrik ? metrik : aktivesBlatt;
+  const sichtbaresBlatt = aktivesBlatt;
 
-  document.querySelectorAll('[data-dashboard-tab]').forEach((tab) => {
-    const aktiv = tab.dataset.dashboardTab === aktivesBlatt;
-    tab.classList.toggle('active', aktiv);
-    if (aktiv) tab.setAttribute('aria-current', 'page');
-    else tab.removeAttribute('aria-current');
-  });
-  document.getElementById('tab-metriken').classList.toggle('active', istMetrik);
-  document.querySelectorAll('[data-dashboard-metrik]').forEach((link) => {
-    const aktiv = istMetrik && link.dataset.dashboardMetrik === metrik;
+  const markiere = (link, aktiv) => {
     link.classList.toggle('active', aktiv);
     if (aktiv) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
+  };
+  document.querySelectorAll('[data-dashboard-tab]').forEach((tab) => {
+    markiere(tab, tab.dataset.dashboardTab === aktivesBlatt);
   });
-  if (istMetrik) setzeMetrikenListe(true);
+  document.querySelectorAll('[data-dashboard-metrik]').forEach((link) => {
+    markiere(link, istMetrik && link.dataset.dashboardMetrik === metrik);
+  });
+
+  // Überkategorien des aktiven Links aufklappen und hervorheben.
+  document.querySelectorAll('.seiten-gruppe').forEach((g) => g.classList.remove('hat-aktiv'));
+  document.querySelectorAll('.seiten-nav [aria-current="page"]').forEach((link) => {
+    for (let liste = link.closest('.seiten-unterliste'); liste; liste = liste.parentElement.closest('.seiten-unterliste')) {
+      const knopf = document.querySelector(`[aria-controls="${liste.id}"]`);
+      if (!knopf) continue;
+      setzeGruppe(knopf, true);
+      knopf.classList.add('hat-aktiv');
+    }
+  });
 
   document.querySelectorAll('[data-dashboard-sheet]').forEach((sheet) => {
-    const aktiv = sheet.dataset.dashboardSheet === aktivesBlatt;
+    const aktiv = sheet.dataset.dashboardSheet === sichtbaresBlatt;
     sheet.hidden = !aktiv;
     sheet.classList.toggle('active', aktiv);
   });
@@ -2037,7 +1951,7 @@ function setzeAktivesBlatt(name, { metrik = ERSTE_METRIK, updateUrl = true } = {
     aktualisiereChartGroessen();
     const hash = location.hash.replace(/^#/, '');
     const ziel = hash && hash !== adresse ? document.getElementById(hash) : null;
-    if (ziel?.closest('[data-dashboard-sheet]')?.dataset.dashboardSheet === aktivesBlatt) {
+    if (ziel?.closest('[data-dashboard-sheet]')?.dataset.dashboardSheet === sichtbaresBlatt) {
       ziel.scrollIntoView({ block: 'start' });
     } else {
       window.scrollTo(0, 0);
@@ -2053,9 +1967,11 @@ function initialisiereBlaetter() {
     link.addEventListener('click', () => setzeAktivesBlatt('metriken', { metrik: link.dataset.dashboardMetrik }));
   });
 
-  // "Metriken" klappt nur die Liste auf und zu, die Seite wechselt erst die Auswahl.
-  document.getElementById('tab-metriken').addEventListener('click', () => {
-    setzeMetrikenListe(document.getElementById('metriken-liste').hidden);
+  // Überkategorien klappen nur ihre Liste auf und zu, die Seite wechselt erst die Auswahl.
+  document.querySelectorAll('.seiten-gruppe').forEach((knopf) => {
+    knopf.addEventListener('click', () => {
+      setzeGruppe(knopf, knopf.getAttribute('aria-expanded') !== 'true');
+    });
   });
 
   document.getElementById('menue-oeffnen').addEventListener('click', () => setzeSeitenleiste(true));
@@ -2157,13 +2073,10 @@ function initialisiereWartungsmodusSchalter(appConfig) {
 
 
 // ---------------------------------------------------------------
-// Gemeinsame Helfer (Inaktivitäts-Trennung, Bonus)
+// Gemeinsame Formatierungshelfer
 // ---------------------------------------------------------------
 function htmlEscape(text) {
   return String(text ?? '').replace(/[&<>"']/g, (z) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[z]));
-}
-function euroAusCent(cent) {
-  return `${(cent / 100).toFixed(2).replace('.', ',')} €`;
 }
 function datumWien(iso) {
   return iso ? new Date(iso).toLocaleString('de-AT', { timeZone: 'Europe/Vienna', day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '–';
@@ -2183,6 +2096,11 @@ const KOSTEN_MONATE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 
 function kostenMonatText(monat) {
   const [j, m] = String(monat).split('-').map(Number);
   return `${KOSTEN_MONATE[m - 1]} ${j}`;
+}
+// Datumsstand der finAPI-Preise: YYYY-MM-DD → D.M.YYYY.
+function kostenDatumText(tag) {
+  const [j, m, t] = String(tag).split('-').map(Number);
+  return `${t}.${m}.${j}`;
 }
 // de-DE statt de-AT: Tausenderpunkt wie in der finAPI-Preisliste ("1.000 €").
 function kostenZahl(n) {
@@ -2283,7 +2201,7 @@ function zeigeKosten(stand) {
   const monate = stand.monate;
   const aktuell = monate[monate.length - 1];
   document.getElementById('kosten-quelle').innerHTML =
-    `<a href="${htmlEscape(stand.quelle)}" target="_blank" rel="noopener">finapi.io/preise</a>, Stand ${htmlEscape(trennungTagText(stand.stand))}`;
+    `<a href="${htmlEscape(stand.quelle)}" target="_blank" rel="noopener">finapi.io/preise</a>, Stand ${htmlEscape(kostenDatumText(stand.stand))}`;
   if (!aktuell) {
     for (const id of ['kosten-summe', 'kosten-nutzer', 'kosten-ohne-bank', 'kosten-sprung']) document.getElementById(id).textContent = '–';
     document.getElementById('kosten-karten').innerHTML = '<p class="alg-fenster-leer">Noch keine finAPI-Nutzer erfasst.</p>';
@@ -2323,475 +2241,17 @@ async function initialisiereKosten() {
 }
 
 // ---------------------------------------------------------------
-// Blatt "finAPI" → Inaktivitäts-Trennung (dashboard/sql/abo_entfernen.sql)
-// ---------------------------------------------------------------
-// Lesen, Vorschau und Speichern über die Dashboard-Funktionen in der
-// Datenbank. Vorschau und Lauf zählen mit derselben Datenbankfunktion
-// bank_inaktive_verbindungen.
-let trennungStand = null; // { einstellungen, betroffen, monatsletzter }
-
-function trennungTageAusFeld() {
-  return Number(document.getElementById('trennung-tage').value);
-}
-function trennungTageGueltig(tage) {
-  return Number.isInteger(tage) && tage >= 1 && tage <= 365;
-}
-// 'YYYY-MM-DD' -> '31.10.2026'
-function trennungTagText(tag) {
-  const [j, m, t] = String(tag).split('-').map(Number);
-  return `${t}.${m}.${j}`;
-}
-
-function trennungZeige(stand) {
-  trennungStand = stand;
-  document.getElementById('trennung-tage').value = stand.einstellungen.inaktiv_tage;
-  document.getElementById('trennung-zahl').textContent = stand.betroffen.length;
-  document.getElementById('trennung-naechster').textContent = trennungTagText(stand.monatsletzter);
-  document.getElementById('trennung-vorschau').textContent = '';
-  trennungPruefeAenderung();
-}
-
-function trennungPruefeAenderung() {
-  const knopf = document.getElementById('trennung-speichern');
-  const hinweis = document.getElementById('trennung-hinweis');
-  const tage = trennungTageAusFeld();
-  const gueltig = trennungTageGueltig(tage);
-  const geaendert = !!trennungStand && tage !== trennungStand.einstellungen.inaktiv_tage;
-  knopf.disabled = !geaendert || !gueltig;
-  if (!gueltig) hinweis.textContent = 'Bitte eine ganze Zahl zwischen 1 und 365 eingeben.';
-  else if (geaendert) hinweis.textContent = 'Ungespeicherte Änderung.';
-  else if (trennungStand) hinweis.textContent = `Gespeichert: Trennung nach ${trennungStand.einstellungen.inaktiv_tage} Tagen ohne App.`;
-}
-
-let trennungVorschauTimer = null;
-function trennungVorschau() {
-  clearTimeout(trennungVorschauTimer);
-  const ziel = document.getElementById('trennung-vorschau');
-  const tage = trennungTageAusFeld();
-  if (!trennungStand || !trennungTageGueltig(tage)) { ziel.textContent = ''; return; }
-  trennungVorschauTimer = setTimeout(async () => {
-    try {
-      const res = await dashboardFetch('/trennung-vorschau', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ inaktiv_tage: tage }) });
-      const v = await res.json();
-      if (!res.ok) throw new Error(v.error || res.status);
-      ziel.textContent = `Mit ${tage} Tagen würden heute ${v.betroffen.length} Verbindungen getrennt.`;
-    } catch (err) {
-      ziel.textContent = `Vorschau nicht verfügbar: ${err.message}`;
-    }
-  }, 300);
-}
-
-async function trennungSpeichern() {
-  const knopf = document.getElementById('trennung-speichern');
-  const hinweis = document.getElementById('trennung-hinweis');
-  knopf.disabled = true;
-  hinweis.textContent = 'Speichere…';
-  try {
-    const res = await dashboardFetch('/speichere-trennung', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ inaktiv_tage: trennungTageAusFeld() }) });
-    const antwort = await res.json();
-    if (!res.ok) throw new Error(antwort.error || res.status);
-    trennungZeige(antwort);
-    hinweis.textContent = `Gespeichert ✓ Trennung nach ${antwort.einstellungen.inaktiv_tage} Tagen ohne App.`;
-  } catch (err) {
-    console.error('Inaktivitäts-Trennung nicht gespeichert:', err);
-    hinweis.textContent = `Fehler: ${err.message}`;
-    knopf.disabled = false;
-  }
-}
-
-async function trennungProbelauf() {
-  const ziel = document.getElementById('trennung-probelauf-ergebnis');
-  const knopf = document.getElementById('trennung-probelauf');
-  knopf.disabled = true;
-  ziel.textContent = 'Rechne…';
-  try {
-    const res = await dashboardFetch('/simuliere-trennung', { method: 'POST' });
-    const a = await res.json();
-    if (!res.ok) throw new Error(a.error || res.status);
-    const getrennt = (a.details?.getrennt || []).filter((g) => g.grund === 'inaktiv');
-    const zeilen = getrennt
-      .map((g) => `<tr><td><code>${htmlEscape(g.account_id)}</code></td><td>${htmlEscape(g.bank || '–')}</td></tr>`)
-      .join('');
-    ziel.innerHTML = `<p>Am ${htmlEscape(trennungTagText(a.heute))} würden <strong>${getrennt.length}</strong> von ${htmlEscape(a.verbindungen)} aktiven Verbindungen wegen Inaktivität getrennt.</p>
-      ${getrennt.length ? `<table><thead><tr><th>Account</th><th>Bank</th></tr></thead><tbody>${zeilen}</tbody></table>` : ''}
-      <p class="settings-note">Gerechnet mit dem heutigen Stand der Besuche – bis zum Monatsletzten kann sich das noch ändern.</p>`;
-  } catch (err) {
-    console.error('Probelauf fehlgeschlagen:', err);
-    ziel.innerHTML = `<p class="alg-fenster-leer">Probelauf fehlgeschlagen: ${htmlEscape(err.message)}. Ist die Edge Function <code>bank-waechter</code> deployt?</p>`;
-  } finally {
-    knopf.disabled = false;
-  }
-}
-
-async function initialisiereTrennung() {
-  const status = document.getElementById('trennung-status');
-  try {
-    const res = await dashboardFetch('/trennung.json', { cache: 'no-store' });
-    const antwort = await res.json();
-    if (!res.ok) throw new Error(antwort.error || res.status);
-    trennungZeige(antwort);
-    status.classList.remove('error');
-    status.textContent = `Stand ${datumWien(new Date().toISOString())} · zuletzt geändert ${datumWien(antwort.einstellungen.geaendert_am)}`;
-  } catch (err) {
-    console.error('Inaktivitäts-Trennung nicht geladen:', err);
-    status.classList.add('error');
-    status.textContent = `Inaktivitäts-Trennung nicht geladen: ${err.message}`;
-  }
-}
-
-document.getElementById('trennung-tage').addEventListener('input', () => { trennungPruefeAenderung(); trennungVorschau(); });
-document.getElementById('trennung-speichern').addEventListener('click', () => { void trennungSpeichern(); });
-document.getElementById('trennung-probelauf').addEventListener('click', () => { void trennungProbelauf(); });
-
-// ---------------------------------------------------------------
-// Gemeinsamer Helfer für Schreib-Anfragen (Bonus, Trennung …).
-// ---------------------------------------------------------------
-async function proAnfrage(url, body) {
-  const res = await dashboardFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body ?? {}) });
-  const antwort = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(antwort.error || res.status);
-  return antwort;
-}
-
-// ---------------------------------------------------------------
-// 04 Externes Marketing → Bonus Programm
-// Daten vom Server (/bonus.json, bonus_uebersicht – siehe
-// dashboard/sql/bonusgruppen.sql). Beträge sind überall Cent.
-// ---------------------------------------------------------------
-let bonStand = null; // { einstellungen, unis, gruppen, auszahlungen }
-const BON_STATUS = {
-  laeuft: '<span class="badge bg-blue-lt">läuft</span>',
-  erfolgreich: '<span class="badge bg-green-lt">erfolgreich</span>',
-  abgelaufen: '<span class="badge bg-secondary-lt">abgelaufen</span>',
-  gescheitert: '<span class="badge bg-red-lt">gescheitert</span>',
-};
-
-function bonHaekchen(an, konflikt) {
-  if (an) return '<span class="badge bg-green-lt">ja</span>';
-  return konflikt ? '<span class="badge bg-red-lt">Konflikt</span>' : '<span class="badge bg-secondary-lt">nein</span>';
-}
-function bonIban(iban) {
-  return iban ? iban.replace(/\s+/g, '').replace(/(.{4})/g, '$1 ').trim() : '';
-}
-function bonRestzeit(iso) {
-  const rest = new Date(iso).getTime() - Date.now();
-  if (rest <= 0) return 'Zeit um';
-  const stunden = Math.floor(rest / 3600000);
-  return stunden >= 24 ? `noch ${Math.floor(stunden / 24)} T ${stunden % 24} Std` : `noch ${stunden} Std ${Math.floor((rest % 3600000) / 60000)} Min`;
-}
-
-function bonZeigeZahlen() {
-  const { einstellungen, gruppen, auszahlungen } = bonStand;
-  const anzahl = (status) => gruppen.filter((g) => g.status === status).length;
-  const pct = (teil, ganz) => (ganz ? `${Math.round((teil / ganz) * 100)} %` : '–');
-  document.getElementById('bon-zahl-gruppen').textContent = gruppen.length;
-  document.getElementById('bon-zahl-gruppen-label').textContent =
-    `Bonusgruppen erstellt${einstellungen.max_gruppen ? ` (von höchstens ${einstellungen.max_gruppen})` : ''}`;
-  document.getElementById('bon-zahl-laufend').textContent = anzahl('laeuft');
-  document.getElementById('bon-zahl-erfolgreich').textContent = anzahl('erfolgreich');
-  document.getElementById('bon-zahl-verpasst').textContent = anzahl('abgelaufen') + anzahl('gescheitert');
-
-  // Weiterempfehlung: Der Ersteller war selbst schon als Mitglied in einer
-  // (anderen) Bonusgruppe – er wurde durch eine Bonusgruppe geholt.
-  const warMitglied = new Set(gruppen.flatMap((g) => (g.mitglieder || []).filter((m) => m.rolle === 'mitglied').map((m) => m.person_id)));
-  const weiter = gruppen.filter((g) => (g.mitglieder || []).some((m) => m.rolle === 'ersteller' && warMitglied.has(m.person_id)));
-  document.getElementById('bon-zahl-weiter').textContent = weiter.length;
-  document.getElementById('bon-zahl-weiter-label').textContent =
-    `von Geworbenen erstellt (Ersteller war vorher Bonus-Mitglied) · ${pct(weiter.length, gruppen.length)} aller Gruppen`;
-
-  // Personen: jede einmal; Häkchen zählen, wenn sie in irgendeiner Gruppe erreicht sind.
-  const personen = new Map();
-  for (const m of gruppen.flatMap((g) => g.mitglieder || [])) {
-    const p = personen.get(m.person_id) || { konto: false, uni: false, bank: false };
-    personen.set(m.person_id, { konto: p.konto || m.konto, uni: p.uni || m.uni, bank: p.bank || m.bank });
-  }
-  const alle = [...personen.values()];
-  const zeige = (id, teil) => {
-    document.getElementById(id).textContent = teil;
-    const label = document.getElementById(`${id}-label`);
-    label.textContent = `${label.textContent.replace(/ · \d+ %$| · –$/, '')} · ${pct(teil, alle.length)}`;
-  };
-  document.getElementById('bon-zahl-personen').textContent = alle.length;
-  zeige('bon-zahl-schatten', alle.filter((p) => !p.konto).length);
-  zeige('bon-zahl-konto', alle.filter((p) => p.konto).length);
-  zeige('bon-zahl-uni', alle.filter((p) => p.uni).length);
-  zeige('bon-zahl-bank', alle.filter((p) => p.bank).length);
-
-  const summe = (liste) => liste.reduce((s, z) => s + (z.betrag_cent || 0), 0);
-    document.getElementById('bon-zahl-ausbezahlt').textContent = euroAusCent(summe(auszahlungen.filter((z) => z.ausbezahlt_am)));
-    document.getElementById('bon-zahl-offen').textContent = euroAusCent(summe(auszahlungen.filter((z) => !z.ausbezahlt_am)));
-  zeichneBonusCharts();
-}
-
-// Bonusgruppen pro Kalendertag (Wiener Zeit), von der ersten Bonusgruppe
-// bis heute. Beschriftung: Datum, die letzten beiden "gestern" / "heute".
-let chartBonTage = null;
-let chartBonGroesse = null;
-function bonWienTag(zeit) {
-  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Vienna' }).format(new Date(zeit));
-}
-function zeichneBonusCharts() {
-  if (!bonStand) return;
-  const { gruppen } = bonStand;
-  const heute = bonWienTag(Date.now());
-  const ersterTag = gruppen.map((g) => bonWienTag(g.erstellt_am)).sort()[0] || heute;
-  const proTag = new Map();
-  for (const g of gruppen) {
-    const tag = bonWienTag(g.erstellt_am);
-    proTag.set(tag, (proTag.get(tag) || 0) + 1);
-  }
-  const tage = [];
-  const daten = [];
-  const datum = [];
-  const anzahlTage = Math.max(0, tageZwischen(ersterTag, heute));
-  for (let d = 0; d <= anzahlTage; d++) {
-    const tag = new Date(new Date(ersterTag + 'T00:00:00Z').getTime() + d * 86400000).toISOString().slice(0, 10);
-    const [, monat, t] = tag.split('-').map(Number);
-    const abstand = anzahlTage - d;
-    tage.push(abstand === 0 ? 'heute' : abstand === 1 ? 'gestern' : `${t}.${monat}.`);
-    datum.push(`${t}.${monat}.${tag.slice(0, 4)}`);
-    daten.push(proTag.get(tag) || 0);
-  }
-  const optTage = gemeinsameOptionen('Bonusgruppen', 'Kalendertag');
-  optTage.plugins.tooltip.callbacks = { title: (items) => datum[items[0].dataIndex] };
-  const cfgTage = {
-    type: 'bar',
-    data: { labels: tage, datasets: [{ data: daten, backgroundColor: css('--series-5'), borderRadius: 4, barPercentage: 0.6 }] },
-    options: optTage,
-  };
-  if (chartBonTage) { chartBonTage.data = cfgTage.data; chartBonTage.options = cfgTage.options; chartBonTage.update(); }
-  else { chartBonTage = new Chart(document.getElementById('chart-bon-tage'), cfgTage); }
-  document.getElementById('table-bon-tage').innerHTML = `<table><thead><tr><th>Tag</th><th>Bonusgruppen</th></tr></thead><tbody>${
-    tage.map((t, n) => `<tr><td>${t === datum[n].slice(0, t.length) ? datum[n] : `${t} (${datum[n]})`}</td><td>${daten[n]}</td></tr>`).join('')
-  }</tbody></table>`;
-
-  // Größe inkl. Ersteller: 3, 4, 5.
-  const groessen = [3, 4, 5];
-  const proGroesse = groessen.map((n) => gruppen.filter((g) => (g.mitglieder || []).length === n).length);
-  const optGroesse = gemeinsameOptionen('Bonusgruppen', 'Mitglieder inkl. Ersteller');
-  const cfgGroesse = {
-    type: 'bar',
-    data: { labels: groessen.map((n) => `${n} Personen`), datasets: [{ data: proGroesse, backgroundColor: css('--series-5'), borderRadius: 4, barPercentage: 0.5 }] },
-    options: optGroesse,
-  };
-  if (chartBonGroesse) { chartBonGroesse.data = cfgGroesse.data; chartBonGroesse.options = cfgGroesse.options; chartBonGroesse.update(); }
-  else { chartBonGroesse = new Chart(document.getElementById('chart-bon-groesse'), cfgGroesse); }
-  document.getElementById('table-bon-groesse').innerHTML = `<table><thead><tr><th>Größe</th><th>Bonusgruppen</th></tr></thead><tbody>${
-    groessen.map((n, k) => `<tr><td>${n} Personen</td><td>${proGroesse[k]}</td></tr>`).join('')
-  }</tbody></table>`;
-}
-
-function bonFuelleEinstellungen() {
-  const e = bonStand.einstellungen;
-  document.getElementById('bon-aktiv').checked = e.aktiv;
-  document.getElementById('bon-aktiv-text').textContent = e.aktiv ? 'an' : 'aus';
-  document.getElementById('bon-betrag-3').value = (e.betrag_3_cent / 100).toFixed(2);
-  document.getElementById('bon-betrag-4').value = (e.betrag_4_cent / 100).toFixed(2);
-  document.getElementById('bon-betrag-5').value = (e.betrag_5_cent / 100).toFixed(2);
-  document.getElementById('bon-max').value = e.max_gruppen ?? '';
-  document.getElementById('bon-budget').value = e.max_budget_cent == null ? '' : e.max_budget_cent / 100;
-  // Stand: reserviert und wie viele Gruppen je Größe noch hineinpassen.
-  const reserviert = bonStand.budget_reserviert_cent || 0;
-  document.getElementById('bon-budget-stand').textContent = e.max_budget_cent == null
-    ? `Reserviert: ${euroAusCent(reserviert)}`
-    : `Reserviert: ${euroAusCent(reserviert)} von ${euroAusCent(e.max_budget_cent)} · reicht noch für ${
-        [3, 4, 5].map((n) => {
-          const cap = e[`betrag_${n}_cent`];
-          return `${cap > 0 ? Math.max(0, Math.floor((e.max_budget_cent - reserviert) / cap)) : '∞'} × ${n} Pers.`;
-        }).join(' oder ')}`;
-  const gewaehlt = new Set(e.uni_ids || []);
-  document.getElementById('bon-unis').innerHTML = bonStand.unis.length === 0
-    ? '<span class="alg-hint">Keine Unis in der Datenbank</span>'
-    : bonStand.unis.map((u) => `<label class="form-check"><input class="form-check-input" type="checkbox" data-bon-uni="${htmlEscape(u.university_id)}" ${gewaehlt.has(u.university_id) ? 'checked' : ''} /><span class="form-check-label">${htmlEscape(u.name)}</span></label>`).join('');
-  document.getElementById('bon-hinweis').textContent = `Zuletzt geändert: ${datumWien(e.geaendert_am)}`;
-}
-
-function bonZeigeAuszahlungen() {
-  const ziel = document.getElementById('bon-auszahlungen');
-  const liste = bonStand.auszahlungen;
-  if (liste.length === 0) {
-    ziel.innerHTML = '<p class="alg-fenster-leer">Noch keine übernommene Bonusforderung.</p>';
-    return;
-  }
-  ziel.innerHTML = `<div class="pro-tabelle-scroll"><table class="pro-tabelle">
-    <thead><tr><th>Person</th><th>Telefon</th><th>Gruppe</th><th>Betrag</th><th>IBAN</th><th>Status</th><th></th></tr></thead>
-    <tbody>${liste.map((z) => `<tr data-bon-chat="${htmlEscape(z.chat_id)}" data-bon-person="${htmlEscape(z.person_id)}">
-      <td>${htmlEscape(z.name)}</td>
-      <td>${htmlEscape(z.telefon || '–')}</td>
-      <td>${htmlEscape(z.gruppe || '–')}</td>
-      <td><strong>${euroAusCent(z.betrag_cent)}</strong></td>
-      <td>${z.iban ? `<span class="pro-iban">${htmlEscape(bonIban(z.iban))}</span>` : '<span class="badge bg-red-lt">IBAN fehlt</span>'}</td>
-      <td>${z.ausbezahlt_am ? `<span class="badge bg-green-lt">ausbezahlt</span> <span class="settings-note">${htmlEscape(datumWien(z.ausbezahlt_am))}</span>` : `<span class="badge bg-orange-lt">offen</span> <span class="settings-note">seit ${htmlEscape(datumWien(z.uebernommen_am))}</span>`}</td>
-      <td><button type="button" class="btn btn-sm ${z.ausbezahlt_am ? 'btn-outline-secondary' : 'btn-primary'}" data-bon-ausbezahlt="${z.ausbezahlt_am ? 'nein' : 'ja'}">${z.ausbezahlt_am ? 'Zurücknehmen' : 'Als ausbezahlt markieren'}</button></td>
-    </tr>`).join('')}</tbody>
-  </table></div>`;
-}
-
-function bonZeigeGruppen() {
-  const ziel = document.getElementById('bon-gruppen');
-  const gruppen = bonStand.gruppen;
-  if (gruppen.length === 0) {
-    ziel.innerHTML = '<p class="alg-fenster-leer">Noch keine Bonusgruppe erstellt.</p>';
-    return;
-  }
-  const offen = new Set([...ziel.querySelectorAll('tr[data-bon-details-von]:not([hidden])')].map((z) => z.dataset.bonDetailsVon));
-  ziel.innerHTML = `<div class="pro-tabelle-scroll"><table class="pro-tabelle">
-    <thead><tr><th>Name</th><th>Status</th><th>Ersteller</th><th>erstellt</th><th>Zeit</th><th>bis zu</th><th>Bonusforderung</th><th>fertig</th><th></th></tr></thead>
-    <tbody>${gruppen.map((g) => {
-      const mitglieder = g.mitglieder || [];
-      const ersteller = mitglieder.find((m) => m.rolle === 'ersteller');
-      const fertig = mitglieder.filter((m) => m.konto && m.uni && m.bank).length;
-      const zeit = g.status === 'laeuft' ? bonRestzeit(g.laeuft_bis) : (g.beendet_am ? `beendet ${datumWien(g.beendet_am)}` : '–');
-      return `<tr data-bon-gruppe="${htmlEscape(g.chat_id)}">
-        <td><strong>${htmlEscape(g.name || '–')}</strong>${g.grund ? `<div class="settings-note">${htmlEscape(g.grund)}</div>` : ''}</td>
-        <td>${BON_STATUS[g.status] || htmlEscape(g.status)}</td>
-        <td>${htmlEscape(ersteller ? ersteller.name : '–')}</td>
-        <td>${htmlEscape(datumWien(g.erstellt_am))}</td>
-        <td>${htmlEscape(zeit)}</td>
-        <td>${euroAusCent(g.uebernahme_max_cent)}</td>
-        <td>${!g.forderung ? '–'
-          : g.forderung.uebernommen_am ? `bezahlt ${euroAusCent(g.forderung.uebernommen_cent || 0)}`
-          : g.forderung.aufgeteilt_am ? `aufgeteilt ${euroAusCent(g.forderung.dropchat_cent || 0)}`
-          : `DropChat-Anteil ${euroAusCent(g.forderung.dropchat_cent || 0)}, wartet`}</td>
-        <td>${fertig} / ${mitglieder.length}</td>
-        <td><button class="btn btn-outline-secondary btn-sm" type="button" data-bon-details>Mitglieder</button></td>
-      </tr>
-      <tr class="pro-personen-zeile" data-bon-details-von="${htmlEscape(g.chat_id)}" ${offen.has(g.chat_id) ? '' : 'hidden'}>
-        <td colspan="9"><div class="pro-tabelle-scroll"><table class="pro-tabelle">
-          <thead><tr><th>Name</th><th>Telefon</th><th>Konto</th><th>Uni</th><th>Bank</th></tr></thead>
-          <tbody>${mitglieder.map((m) => `<tr>
-            <td>${htmlEscape(m.name)}${m.rolle === 'ersteller' ? ' <span class="badge bg-purple-lt">Ersteller</span>' : ''}${m.geloescht ? ' <span class="badge bg-red-lt">gelöscht</span>' : ''}</td>
-            <td>${htmlEscape(m.telefon || '–')}</td>
-            <td>${bonHaekchen(m.konto, false)}</td>
-            <td>${bonHaekchen(m.uni, m.uni_konflikt)}</td>
-            <td>${bonHaekchen(m.bank, m.bank_konflikt)}</td>
-          </tr>`).join('')}</tbody>
-        </table></div></td>
-      </tr>`;
-    }).join('')}</tbody>
-  </table></div>`;
-}
-
-function bonZeige(antwort) {
-  bonStand = antwort;
-  const status = document.getElementById('bon-status');
-  status.classList.remove('error');
-  status.textContent = `Stand ${datumWien(new Date().toISOString())} · Programm ${antwort.einstellungen.aktiv ? 'an' : 'aus'}`;
-  bonZeigeZahlen();
-  bonFuelleEinstellungen();
-  bonZeigeAuszahlungen();
-  bonZeigeGruppen();
-}
-
-async function bonLaden() {
-  const status = document.getElementById('bon-status');
-  try {
-    const res = await dashboardFetch('/bonus.json', { cache: 'no-store' });
-    const antwort = await res.json();
-    if (!res.ok) throw new Error(antwort.error || res.status);
-    bonZeige(antwort);
-  } catch (err) {
-    console.error('Bonus Programm nicht geladen:', err);
-    status.classList.add('error');
-    status.textContent = `Bonus Programm nicht geladen: ${err.message}`;
-  }
-}
-
-function bonLeseEinstellungen() {
-  const cent = (id) => {
-    const feld = document.getElementById(id).value.trim().replace(',', '.');
-    const wert = feld === '' ? NaN : Number(feld);
-    if (!Number.isFinite(wert) || wert < 0) throw new Error('Beträge müssen Zahlen ab 0 € sein');
-    return Math.round(wert * 100);
-  };
-  const maxFeld = document.getElementById('bon-max').value.trim();
-  const budgetFeld = document.getElementById('bon-budget').value.trim().replace(',', '.');
-  return {
-    aktiv: document.getElementById('bon-aktiv').checked,
-    betrag_3_cent: cent('bon-betrag-3'),
-    betrag_4_cent: cent('bon-betrag-4'),
-    betrag_5_cent: cent('bon-betrag-5'),
-    max_gruppen: maxFeld === '' ? null : Number(maxFeld),
-    max_budget_cent: budgetFeld === '' ? null : Math.round(Number(budgetFeld) * 100),
-    uni_ids: [...document.querySelectorAll('[data-bon-uni]:checked')].map((el) => el.dataset.bonUni),
-  };
-}
-
-document.getElementById('bon-aktiv').addEventListener('change', (e) => {
-  document.getElementById('bon-aktiv-text').textContent = e.target.checked ? 'an (noch nicht gespeichert)' : 'aus (noch nicht gespeichert)';
-});
-document.getElementById('bon-speichern').addEventListener('click', async (e) => {
-  const knopf = e.currentTarget;
-  const hinweis = document.getElementById('bon-hinweis');
-  knopf.disabled = true;
-  try {
-    bonZeige(await proAnfrage('/bonus-einstellungen', bonLeseEinstellungen()));
-    hinweis.textContent = 'Gespeichert ✓';
-  } catch (err) {
-    console.error('Bonus-Einstellungen nicht gespeichert:', err);
-    hinweis.textContent = `Fehler: ${err.message}`;
-  } finally {
-    knopf.disabled = false;
-  }
-});
-document.getElementById('bon-ablaufen').addEventListener('click', async (e) => {
-  const knopf = e.currentTarget;
-  knopf.disabled = true;
-  try {
-    bonZeige(await proAnfrage('/bonus-ablaufen', {}));
-    document.getElementById('bon-hinweis').textContent = 'Abgelaufene Bonusgruppen beendet ✓';
-  } catch (err) {
-    console.error('Bonus-Ablauf fehlgeschlagen:', err);
-    document.getElementById('bon-hinweis').textContent = `Fehler: ${err.message}`;
-  } finally {
-    knopf.disabled = false;
-  }
-});
-document.getElementById('bon-gruppen').addEventListener('click', (e) => {
-  const knopf = e.target.closest('[data-bon-details]');
-  if (!knopf) return;
-  const id = knopf.closest('tr').dataset.bonGruppe;
-  const details = document.querySelector(`#bon-gruppen tr[data-bon-details-von="${CSS.escape(id)}"]`);
-  if (details) details.hidden = !details.hidden;
-});
-// Auszahlungen: je Bonusgruppe überweist DropChat den übernommenen Betrag an den Ersteller der Bonusforderung.
-document.getElementById('bon-auszahlungen').addEventListener('click', async (e) => {
-  const knopf = e.target.closest('[data-bon-ausbezahlt]');
-  if (!knopf) return;
-  const zeile = knopf.closest('tr');
-  const hinweis = document.getElementById('bon-hinweis');
-  knopf.disabled = true;
-  try {
-    bonZeige(await proAnfrage('/bonus-ausbezahlt', { chat_id: zeile.dataset.bonChat, ausbezahlt: knopf.dataset.bonAusbezahlt === 'ja' }));
-    hinweis.textContent = knopf.dataset.bonAusbezahlt === 'ja' ? 'Als ausbezahlt markiert ✓' : 'Zurückgenommen ✓';
-  } catch (err) {
-    console.error('Bonus-Auszahlung nicht gespeichert:', err);
-    hinweis.textContent = `Fehler: ${err.message}`;
-    knopf.disabled = false;
-  }
-});
-
-// ---------------------------------------------------------------
 // Filter verdrahten
 // ---------------------------------------------------------------
-for (const [id, feld] of [['f-tracking-modus', 'modus'], ['f-tracking-nenner', 'nenner']]) {
-  document.getElementById(id).addEventListener('click', (event) => {
-    const button = event.target.closest('button');
-    if (!button) return;
-    filterState[feld] = button.dataset.value;
-    document.querySelectorAll(`#${id} button`).forEach((b) => {
-      b.classList.toggle('active', b === button);
-      b.setAttribute('aria-pressed', String(b === button));
-    });
-    zeichneCharts();
+document.getElementById('f-tracking-modus').addEventListener('click', (event) => {
+  if (nutzerApiNeu) return;
+  const button = event.target.closest('button');
+  if (!button) return;
+  filterState.modus = button.dataset.value;
+  document.querySelectorAll('#f-tracking-modus button').forEach((b) => {
+    b.classList.toggle('active', b === button);
+    b.setAttribute('aria-pressed', String(b === button));
   });
-}
-document.getElementById('f-screen').addEventListener('click', (e) => {
-  const btn = e.target.closest('button');
-  if (!btn) return;
-  document.querySelectorAll('#f-screen button').forEach((b) => b.classList.remove('active'));
-  btn.classList.add('active');
-  filterState.screen = btn.dataset.value;
   zeichneCharts();
 });
 
@@ -2839,12 +2299,23 @@ document.querySelectorAll('.table-toggle').forEach((btn) => {
 });
 
 async function main() {
-  // Die Inaktivitäts-Trennung lädt unabhängig von den Metrik-Daten
-  // (eigener Endpunkt /trennung.json) – ein Fehler dort blockiert es nicht.
   void initialisiereNutzerListe();
-  void initialisiereTrennung();
   void initialisiereKosten();
-  void bonLaden();
+  if (nutzerApiNeu) {
+    for (const id of ['status-retention', 'status-wachstum', 'status-organisch', 'status-gruppen', 'status-vorfinden', 'status-onboarding']) {
+      document.getElementById(id).textContent = 'Die Messanbindung für diesen Bereich wird vorbereitet.';
+    }
+    dashboardFetch('/wartungsmodus.json')
+      .then(async (res) => {
+        if (!res.ok) throw new Error(String(res.status));
+        initialisiereWartungsmodusSchalter(await res.json());
+      })
+      .catch((err) => {
+        console.error('Wartungsmodus nicht geladen:', err);
+        document.getElementById('settings-wartungsmodus-status').textContent = 'Status nicht geladen.';
+      });
+    return;
+  }
   try {
     await ladeDaten();
   } catch (err) {
@@ -2864,13 +2335,6 @@ async function main() {
     },
   });
 
-  erstelleTriStateSlider(document.getElementById('f-bank'), document.getElementById('f-bank-ticks'), {
-    onChange: (wert) => {
-      filterState.bank = wert;
-      zeichneCharts();
-    },
-  });
-
   statusEl.textContent = 'Daten geladen.';
   zeichneCharts();
 
@@ -2885,24 +2349,6 @@ async function main() {
     },
   });
 
-  erstelleTriStateSlider(document.getElementById('f2-bank'), document.getElementById('f2-bank-ticks'), {
-    onChange: (wert) => {
-      wachstumFilterState.bank = wert;
-      zeichneWachstumChart();
-    },
-  });
-
-  const uniSelect = document.getElementById('f2-uni');
-  for (const name of rohdaten.universitaeten) {
-    const option = document.createElement('option');
-    option.value = name;
-    option.textContent = name;
-    uniSelect.appendChild(option);
-  }
-  uniSelect.addEventListener('change', () => {
-    wachstumFilterState.uni = uniSelect.value;
-    zeichneWachstumChart();
-  });
   // Quelle der Nutzer (siehe quelleProPerson in ladeDaten).
   document.getElementById('f2-quelle').addEventListener('change', (e) => {
     wachstumFilterState.quelle = e.target.value;
@@ -2932,7 +2378,6 @@ async function main() {
   zeichneDropHealth();
   zeichneGruppenChart();
   zeichneFreundeVorfinden();
-  zeichneBonusSignale();
 }
 
 // Bei OS-Theme-Wechsel Charts neu zeichnen, damit Achsen-/Textfarben

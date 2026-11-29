@@ -15,7 +15,7 @@
 <meta name="robots" content="noindex, nofollow" />
 <meta name="referrer" content="no-referrer" />
 <!-- Nur Supabase und feste CDN-Dateien. Keine fremden Skripte. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src 'self' data:; manifest-src 'self'; connect-src https://zkfvswurdsjqtsvqnjge.supabase.co wss://zkfvswurdsjqtsvqnjge.supabase.co; base-uri 'none'; form-action 'none'" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src 'self' data:; manifest-src 'self'; connect-src https://egrepwynlnfkkrlnessa.supabase.co wss://egrepwynlnfkkrlnessa.supabase.co; base-uri 'none'; form-action 'none'" />
 <title>DropChat Dashboard</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.4.0/dist/css/tabler.min.css"
       integrity="sha384-kz+I4+mczbNiZfLAJMxOlJaZmnbRYhARHNkR2k6tal4gz7OL33/0puDD3SvkiNX9" crossorigin="anonymous" />
@@ -44,9 +44,9 @@
     --series-5:       #b45309; /* Externes Marketing */
     --series-6:       #7c3aed; /* Onboarding */
     --series-7:       #0f766e; /* Bank Health */
-    --series-8:       #dc2626; /* Drops & Eingänge */
+    --series-8:       #dc2626; /* Ausgänge und Eingänge */
     --series-9:       #4a3aa7; /* Chat Health */
-    --series-10:      #a16207; /* Inaktivitäts-Trennung, Support-Meldungen */
+    --series-10:      #a16207; /* Support-Meldungen */
     --series-11:      #1d4ed8; /* Schattengruppen: nicht eingeladen */
     --series-12:      #b45309; /* Bank Health: getrennte Verbindungen */
     /* finAPI-Kosten: vier Kostentypen in fester Reihenfolge (Palette geprüft) */
@@ -601,9 +601,7 @@
     margin: 12px 0 0;
   }
 
-  /* ── Blatt "finAPI" → Inaktivitäts-Trennung ──────────────────────── */
-  .dashboard-section[data-section="bonus"] { --section-color: var(--series-5); --section-soft: var(--bonus-soft); }
-  .dashboard-section[data-section="trennung"] { --section-color: var(--series-10); --section-soft: var(--finance-soft); }
+  /* ── Blatt "finAPI" → Kosten ──────────────────────── */
   .dashboard-section[data-section="kosten"] { --section-color: var(--series-7); --section-soft: var(--bank-soft); }
   .kosten-karten { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
   .kosten-karte { padding: 14px 16px; background: var(--surface-1); border: 1px solid var(--border); border-radius: 10px; }
@@ -624,12 +622,8 @@
   .kosten-tabelle th:first-child, .kosten-tabelle td:first-child { text-align: left; }
   .kosten-tabelle th { color: var(--text-muted); font-weight: 600; }
   .aktionen-zeile { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
-  .trennung-vorschau { font-size: 12px; color: var(--text-secondary); margin-top: 6px; min-height: 16px; }
-  .trennung-ergebnis { margin-top: 12px; font-size: 13px; }
-  .trennung-ergebnis table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-  .trennung-ergebnis th, .trennung-ergebnis td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
 
-  /* ── Formular-Bausteine (Inaktivitäts-Trennung, Bonus) ──── */
+  /* ── Gemeinsame Formular-Bausteine ──── */
   .alg-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
@@ -657,13 +651,8 @@
   .alg-einheit { font-size: 12px; color: var(--text-secondary); white-space: nowrap; }
   .alg-fenster-leer { font-size: 13px; color: var(--text-muted); margin: 0; }
 
-  /* ── Bonus Programm ──────────────────────── */
-  .bon-gruppe-titel { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.6px; color: var(--text-muted); margin: 14px 0 8px; }
-  .bon-gruppe-titel:first-of-type { margin-top: 4px; }
-  .bon-unis { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; max-height: 140px; overflow-y: auto; }
-  .bon-unis .form-check { margin: 0; font-size: 13px; }
 
-  /* ── Tabellen (Bonus) ─────────────────────────────────────────────── */
+  /* ── Tabellen ─────────────────────────────────────────────── */
   .pro-tabelle-scroll { overflow-x: auto; }
   .pro-tabelle { width: 100%; border-collapse: collapse; font-size: 13px; }
   .pro-tabelle th, .pro-tabelle td { text-align: left; padding: 8px; border-bottom: 1px solid var(--gridline); vertical-align: middle; font-variant-numeric: tabular-nums; }
@@ -1101,6 +1090,53 @@
     border-left: 1px solid var(--tblr-border-color, #dadfe5);
   }
   .seiten-unterliste[hidden] { display: none; }
+  .seiten-link.hat-aktiv { color: var(--tblr-primary, #206bc4); }
+  .seiten-unterliste .seiten-unterliste { margin-left: 10px; }
+  .seiten-platzhalter .seiten-name { opacity: .6; }
+  .platzhalter {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 18px;
+    border: 1px dashed var(--tblr-border-color, #dadfe5);
+    border-radius: 10px;
+    color: var(--tblr-secondary-color, #667382);
+  }
+  .platzhalter > .ti { font-size: 24px; }
+  /* Notizen: Seitenliste links, Titel und Text rechts. */
+  .notizen { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 18px; min-height: 420px; }
+  .notiz-liste { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .notiz-seiten { display: flex; flex-direction: column; gap: 2px; }
+  .notiz-seite {
+    appearance: none; display: block; width: 100%; padding: 7px 10px; border: 0; border-radius: 8px;
+    background: transparent; color: var(--tblr-body-color, #182433); font: inherit; font-size: 13.5px;
+    text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
+  }
+  .notiz-seite:hover { background: var(--tblr-bg-surface-secondary, #f6f8fb); }
+  .notiz-seite.active { background: rgba(var(--tblr-primary-rgb, 32, 107, 196), .1); color: var(--tblr-primary, #206bc4); font-weight: 600; }
+  .notiz-seite.ohne-titel { color: var(--tblr-secondary-color, #667382); font-style: italic; }
+  .notiz-editor { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .notiz-titel {
+    width: 100%; padding: 4px 0; border: 0; border-bottom: 1px solid var(--tblr-border-color, #dadfe5);
+    background: transparent; color: var(--tblr-body-color, #182433); font: inherit; font-size: 22px; font-weight: 700;
+  }
+  .notiz-text {
+    flex: 1; width: 100%; min-height: 340px; padding: 4px 0; border: 0; resize: vertical;
+    background: transparent; color: var(--tblr-body-color, #182433); font: inherit; font-size: 14.5px; line-height: 1.6;
+  }
+  .notiz-titel:focus, .notiz-text:focus { outline: none; }
+  .notiz-titel:focus { border-bottom-color: var(--tblr-primary, #206bc4); }
+  .notiz-fuss { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .notiz-status { color: var(--tblr-secondary-color, #667382); font-size: 12px; }
+  .notiz-status.error { color: var(--tblr-danger, #d63939); }
+  .notiz-leer { color: var(--tblr-secondary-color, #667382); font-size: 13px; margin: 0; }
+  @media (max-width: 720px) {
+    .notizen { grid-template-columns: 1fr; min-height: 0; }
+    .notiz-text { min-height: 260px; }
+  }
+  .platzhalter p { margin: 0; }
+  .platzhalter ul { margin: 0; padding-left: 18px; font-size: 13px; }
   .nutzer-tabelle { margin-top: 14px; }
   .seiten-zaehler {
     margin-left: auto;
@@ -1186,6 +1222,25 @@
     .seiten-link { min-height: 44px; }
     .seiten-unterlink { min-height: 44px; }
   }
+
+  /* ---- Aufgeräumt (Version 6): ruhige Statuszeile, Aktion im Kopf, Details einklappbar, leere Diagramme ---- */
+  .status-line, .status-line.alert-info {
+    background: none; border: 0; padding: 0; margin: 0 0 12px;
+    color: var(--text-muted); font-size: 12.5px;
+  }
+  .status-line.error { padding: .6rem .9rem; }
+  .section-header > .kopf-aktion { grid-column: 3; grid-row: 1; align-self: center; white-space: nowrap; }
+  .section-header:has(> .kopf-aktion) .chevron { display: none; }
+  details.messhinweis { margin: -4px 0 16px; font-size: 12.5px; color: var(--text-muted); }
+  details.messhinweis > summary { cursor: pointer; width: fit-content; }
+  details.messhinweis > :not(summary) { margin: 8px 0 0; }
+  details.messhinweis details { margin-top: 8px; }
+  .chart-leer { height: auto !important; min-height: 0 !important; }
+  .chart-leer canvas { display: none !important; }
+  .chart-leer::after {
+    content: 'Noch keine Daten'; display: block; padding: 32px 0; text-align: center;
+    color: var(--text-muted); font-size: 13px;
+  }
 </style>
 </head>
 <body>
@@ -1204,58 +1259,131 @@
         <h1>DropChat Dashboard</h1>
       </div>
       <nav class="seiten-nav" aria-label="Dashboard">
-        <button class="seiten-link" type="button" id="tab-overview" data-dashboard-tab="overview">
+        <button class="seiten-link seiten-gruppe" type="button" id="gruppe-overview" aria-controls="gruppe-overview-liste" aria-expanded="false">
           <i class="ti ti-layout-dashboard" aria-hidden="true"></i>
           <span class="seiten-name">Overview</span>
-        </button>
-        <button class="seiten-link" type="button" id="tab-metriken" aria-controls="metriken-liste" aria-expanded="false">
-          <i class="ti ti-chart-bar" aria-hidden="true"></i>
-          <span class="seiten-name">Metriken</span>
           <i class="ti ti-chevron-down seiten-pfeil" aria-hidden="true"></i>
         </button>
-        <div class="seiten-unterliste" id="metriken-liste" hidden>
-          <button class="seiten-unterlink" type="button" data-dashboard-metrik="retention">
-            <span class="seiten-nummer">01</span>
-            <span class="seiten-name">Retention</span>
+        <div class="seiten-unterliste" id="gruppe-overview-liste" hidden>
+          <button class="seiten-unterlink" type="button" data-dashboard-tab="overview">
+            <span class="seiten-name">Wichtigste Metriken</span>
           </button>
-          <button class="seiten-unterlink" type="button" data-dashboard-metrik="wachstum">
-            <span class="seiten-nummer">02</span>
-            <span class="seiten-name">Wachstum</span>
-          </button>
-          <button class="seiten-unterlink" type="button" data-dashboard-metrik="intern">
-            <span class="seiten-nummer">03</span>
-            <span class="seiten-name">Internes Marketing</span>
-          </button>
-          <button class="seiten-unterlink" type="button" data-dashboard-metrik="onboarding">
-            <span class="seiten-nummer">05</span>
-            <span class="seiten-name">Onboarding</span>
-          </button>
-          <button class="seiten-unterlink" type="button" data-dashboard-metrik="drops">
-            <span class="seiten-nummer">06</span>
-            <span class="seiten-name">Drops &amp; Eingänge</span>
-          </button>
-          <button class="seiten-unterlink" type="button" data-dashboard-metrik="chathealth">
-            <span class="seiten-nummer">07</span>
-            <span class="seiten-name">Chat Health</span>
+          <button class="seiten-unterlink" type="button" data-dashboard-tab="aufgaben">
+            <span class="seiten-name">Aufgaben &amp; Notizen</span>
           </button>
         </div>
-        <button class="seiten-link" type="button" id="tab-bonus" data-dashboard-tab="bonus">
-          <i class="ti ti-gift" aria-hidden="true"></i>
-          <span class="seiten-name">Bonusprogramm</span>
+        <button class="seiten-link seiten-gruppe" type="button" id="gruppe-strategie" aria-controls="gruppe-strategie-liste" aria-expanded="false">
+          <i class="ti ti-bulb" aria-hidden="true"></i>
+          <span class="seiten-name">Strategie</span>
+          <i class="ti ti-chevron-down seiten-pfeil" aria-hidden="true"></i>
         </button>
-        <button class="seiten-link" type="button" id="tab-finapi" data-dashboard-tab="finapi">
-          <i class="ti ti-building-bank" aria-hidden="true"></i>
-          <span class="seiten-name">finAPI</span>
+        <div class="seiten-unterliste" id="gruppe-strategie-liste" hidden>
+          <button class="seiten-unterlink seiten-platzhalter" type="button" data-dashboard-tab="ideen">
+            <span class="seiten-name">Notizen für Ideen</span>
+          </button>
+          <button class="seiten-unterlink seiten-gruppe" type="button" id="tab-metriken" aria-controls="metriken-liste" aria-expanded="false">
+            <span class="seiten-name">Metriken</span>
+            <i class="ti ti-chevron-down seiten-pfeil" aria-hidden="true"></i>
+          </button>
+          <div class="seiten-unterliste" id="metriken-liste" hidden>
+            <button class="seiten-unterlink" type="button" data-dashboard-metrik="retention">
+              <span class="seiten-nummer">01</span>
+              <span class="seiten-name">Retention</span>
+            </button>
+            <button class="seiten-unterlink" type="button" data-dashboard-metrik="wachstum">
+              <span class="seiten-nummer">02</span>
+              <span class="seiten-name">Wachstum</span>
+            </button>
+            <button class="seiten-unterlink" type="button" data-dashboard-metrik="intern">
+              <span class="seiten-nummer">03</span>
+              <span class="seiten-name">Internes Marketing</span>
+            </button>
+            <button class="seiten-unterlink" type="button" data-dashboard-metrik="onboarding">
+              <span class="seiten-nummer">05</span>
+              <span class="seiten-name">Onboarding</span>
+            </button>
+            <button class="seiten-unterlink" type="button" data-dashboard-metrik="drops">
+              <span class="seiten-nummer">06</span>
+              <span class="seiten-name">Ausgänge und Eingänge</span>
+            </button>
+            <button class="seiten-unterlink" type="button" data-dashboard-metrik="chathealth">
+              <span class="seiten-nummer">07</span>
+              <span class="seiten-name">Chat Health</span>
+            </button>
+            <button class="seiten-unterlink" type="button" data-dashboard-metrik="bankhealth">
+              <span class="seiten-nummer">08</span>
+              <span class="seiten-name">Bank Health</span>
+            </button>
+          </div>
+        </div>
+        <button class="seiten-link seiten-gruppe" type="button" id="gruppe-finanziell" aria-controls="gruppe-finanziell-liste" aria-expanded="false">
+          <i class="ti ti-coin-euro" aria-hidden="true"></i>
+          <span class="seiten-name">Finanziell</span>
+          <i class="ti ti-chevron-down seiten-pfeil" aria-hidden="true"></i>
         </button>
-        <button class="seiten-link" type="button" id="tab-support" data-dashboard-tab="support">
-          <i class="ti ti-help-circle" aria-hidden="true"></i>
-          <span class="seiten-name">Support</span>
-          <span class="seiten-zaehler" id="support-offen" hidden></span>
+        <div class="seiten-unterliste" id="gruppe-finanziell-liste" hidden>
+          <button class="seiten-unterlink seiten-platzhalter" type="button" data-dashboard-tab="buchhaltung">
+            <span class="seiten-name">Buchhaltung</span>
+          </button>
+          <button class="seiten-unterlink" type="button" data-dashboard-tab="finapi">
+            <span class="seiten-name">finAPI</span>
+          </button>
+        </div>
+        <button class="seiten-link seiten-gruppe" type="button" id="gruppe-rechtlich" aria-controls="gruppe-rechtlich-liste" aria-expanded="false">
+          <i class="ti ti-scale" aria-hidden="true"></i>
+          <span class="seiten-name">Rechtlich</span>
+          <i class="ti ti-chevron-down seiten-pfeil" aria-hidden="true"></i>
         </button>
-        <button class="seiten-link" type="button" id="tab-einstellungen" data-dashboard-tab="einstellungen">
+        <div class="seiten-unterliste" id="gruppe-rechtlich-liste" hidden>
+          <button class="seiten-unterlink" type="button" data-dashboard-tab="recht-notizen">
+            <span class="seiten-name">Notizen</span>
+          </button>
+          <button class="seiten-unterlink seiten-platzhalter" type="button" data-dashboard-tab="vertraege">
+            <span class="seiten-name">Rechtstexte &amp; Verträge</span>
+          </button>
+          <button class="seiten-unterlink seiten-platzhalter" type="button" data-dashboard-tab="loeschanfragen">
+            <span class="seiten-name">Löschanfragen</span>
+          </button>
+          <button class="seiten-unterlink seiten-platzhalter" type="button" data-dashboard-tab="auftragsverarbeiter">
+            <span class="seiten-name">Auftragsverarbeiter</span>
+          </button>
+        </div>
+        <button class="seiten-link seiten-gruppe" type="button" id="gruppe-betrieb" aria-controls="gruppe-betrieb-liste" aria-expanded="false">
+          <i class="ti ti-tool" aria-hidden="true"></i>
+          <span class="seiten-name">Betrieb</span>
+          <span class="seiten-zaehler" id="betrieb-offen" hidden></span>
+          <i class="ti ti-chevron-down seiten-pfeil" aria-hidden="true"></i>
+        </button>
+        <div class="seiten-unterliste" id="gruppe-betrieb-liste" hidden>
+          <button class="seiten-unterlink" type="button" data-dashboard-tab="support">
+            <span class="seiten-name">Support</span>
+            <span class="seiten-zaehler" id="support-offen" hidden></span>
+          </button>
+          <button class="seiten-unterlink" type="button" data-dashboard-tab="meldungen">
+            <span class="seiten-name">Meldungen</span>
+            <span class="seiten-zaehler" id="meldungen-offen" hidden></span>
+          </button>
+          <button class="seiten-unterlink seiten-platzhalter" type="button" data-dashboard-tab="fehlverhalten">
+            <span class="seiten-name">Fehlverhalten</span>
+          </button>
+        </div>
+        <button class="seiten-link seiten-platzhalter" type="button" id="tab-kalender" data-dashboard-tab="kalender">
+          <i class="ti ti-calendar" aria-hidden="true"></i>
+          <span class="seiten-name">Kalender</span>
+        </button>
+        <button class="seiten-link seiten-gruppe" type="button" id="gruppe-einstellungen" aria-controls="gruppe-einstellungen-liste" aria-expanded="false">
           <i class="ti ti-settings" aria-hidden="true"></i>
           <span class="seiten-name">Einstellungen</span>
+          <i class="ti ti-chevron-down seiten-pfeil" aria-hidden="true"></i>
         </button>
+        <div class="seiten-unterliste" id="gruppe-einstellungen-liste" hidden>
+          <button class="seiten-unterlink" type="button" data-dashboard-tab="einstellungen">
+            <span class="seiten-name">Wartungsmodus</span>
+          </button>
+          <button class="seiten-unterlink seiten-platzhalter" type="button" data-dashboard-tab="protokoll">
+            <span class="seiten-name">Änderungsprotokoll</span>
+          </button>
+        </div>
       </nav>
       <div class="seiten-fuss">
         <p>Angemeldet als <span id="angemeldet-als"></span></p>
@@ -1273,7 +1401,7 @@
     </aside>
 
     <main>
-      <div class="dashboard-sheet active" data-dashboard-sheet="overview" id="overview" aria-labelledby="tab-overview">
+      <div class="dashboard-sheet active" data-dashboard-sheet="overview" id="overview" aria-label="Wichtigste Metriken">
         <section class="dashboard-section card" data-section="overview">
           <div class="section-header">
             <span class="section-marker badge">OVR</span>
@@ -1293,17 +1421,55 @@
               </div>
             </div>
 
-            <input type="search" class="form-control" id="nutzer-suche" placeholder="Name, E-Mail oder Telefon" aria-label="Nutzer suchen" autocomplete="off" />
+            <input type="search" class="form-control" id="nutzer-suche" placeholder="Name, DropTag, E-Mail oder Telefon" aria-label="Nutzer suchen" autocomplete="off" />
 
             <div class="pro-tabelle-scroll nutzer-tabelle">
               <table class="pro-tabelle">
                 <thead>
-                  <tr><th>Name</th><th>E-Mail</th><th>Telefon</th><th>Registriert</th></tr>
+                  <tr><th>Name</th><th>DropTag</th><th>E-Mail</th><th>Telefon</th><th>Account angelegt</th><th>Registrierung beendet</th></tr>
                 </thead>
                 <tbody id="nutzer-liste"></tbody>
               </table>
             </div>
             <p class="support-leer" id="nutzer-leer" hidden>Keine Nutzer gefunden.</p>
+            <button class="btn btn-outline-primary btn-sm" type="button" id="nutzer-mehr" hidden>Weitere Nutzer laden</button>
+            <p class="section-sub">Nicht erfasste Zeitpunkte werden als „–“ angezeigt. Account-Erstellung und Registrierungsabschluss sind getrennte Schritte.</p>
+          </div>
+        </section>
+      </div>
+
+      <div class="dashboard-sheet" data-dashboard-sheet="aufgaben" id="aufgaben" aria-label="Aufgaben &amp; Notizen" hidden>
+        <section class="dashboard-section card" data-section="notizen">
+          <div class="section-header">
+            <span class="section-marker badge">NOT</span>
+            <div>
+              <h2 class="section-title">Aufgaben &amp; Notizen</h2>
+              <p class="section-sub">Seiten mit Titel und Text · wird beim Tippen automatisch gespeichert</p>
+            </div>
+          </div>
+          <div class="section-body">
+            <div class="notizen" data-notizen-bereich="overview"></div>
+          </div>
+        </section>
+      </div>
+
+      <div class="dashboard-sheet" data-dashboard-sheet="ideen" id="ideen" aria-label="Notizen für Ideen" hidden>
+        <section class="dashboard-section card" data-section="platzhalter">
+          <div class="section-header">
+            <span class="section-marker badge">IDE</span>
+            <div>
+              <h2 class="section-title">Notizen für Ideen</h2>
+              <p class="section-sub">Strategie</p>
+            </div>
+          </div>
+          <div class="section-body">
+            <div class="platzhalter">
+              <i class="ti ti-hammer" aria-hidden="true"></i>
+              <p><strong>Platzhalter</strong> – diese Seite ist noch nicht gebaut.</p>
+              <ul>
+                <li>Ideen sammeln, bewerten und priorisieren</li>
+              </ul>
+            </div>
           </div>
         </section>
       </div>
@@ -1331,30 +1497,6 @@
             </div>
           </div>
           <div class="filter">
-            <span class="filter-label">Durchschnitt pro</span>
-            <div class="segmented btn-group" id="f-tracking-nenner" role="group" aria-label="Durchschnitt pro">
-              <button type="button" data-value="alle" class="btn btn-sm active" aria-pressed="true">Registrierte Nutzer</button>
-              <button type="button" data-value="aktiv" class="btn btn-sm" aria-pressed="false">Aktive Nutzer</button>
-            </div>
-          </div>
-          <div class="filter">
-            <span class="filter-label">Seite</span>
-            <div class="segmented btn-group" id="f-screen" role="group">
-              <button type="button" data-value="app" class="btn btn-sm active">App</button>
-              <button type="button" data-value="chat" class="btn btn-sm">Chat</button>
-              <button type="button" data-value="statistiken" class="btn btn-sm">Statistiken</button>
-            </div>
-          </div>
-
-          <div class="filter">
-            <span class="filter-label">Bank Connection</span>
-            <div class="slider-box" id="f-bank" style="width:120px"></div>
-            <div class="tri-ticks" id="f-bank-ticks" style="width:120px">
-              <span data-value="alle">Alle</span><span data-value="an">An</span><span data-value="aus">Aus</span>
-            </div>
-          </div>
-
-          <div class="filter">
             <span class="filter-label">Anzahl Chats</span>
             <div class="slider-box" id="f-chats"></div>
             <span class="filter-value" id="f-chats-readout">–</span>
@@ -1364,7 +1506,6 @@
             <span class="filter-label">Quelle</span>
             <select class="form-select select-input" id="f-quelle">
               <option value="alle">Alle</option>
-              <option value="bonus">Bonusgruppe</option>
               <option value="schattengruppe">Schattengruppe</option>
               <option value="schattenchat">Schattenchat</option>
               <option value="sonstiges">Sonstiges</option>
@@ -1408,31 +1549,15 @@
 
         <div class="filter-row">
           <div class="filter">
-            <span class="filter-label">Bank Connection</span>
-            <div class="slider-box" id="f2-bank" style="width:120px"></div>
-            <div class="tri-ticks" id="f2-bank-ticks" style="width:120px">
-              <span data-value="alle">Alle</span><span data-value="an">An</span><span data-value="aus">Aus</span>
-            </div>
-          </div>
-
-          <div class="filter">
             <span class="filter-label">Anzahl Chats</span>
             <div class="slider-box" id="f2-chats"></div>
             <span class="filter-value" id="f2-chats-readout">–</span>
           </div>
 
           <div class="filter">
-            <span class="filter-label">Universität</span>
-            <select class="form-select select-input" id="f2-uni">
-              <option value="alle">Alle</option>
-            </select>
-          </div>
-
-          <div class="filter">
             <span class="filter-label">Quelle</span>
             <select class="form-select select-input" id="f2-quelle">
               <option value="alle">Alle</option>
-              <option value="bonus">Bonusgruppe</option>
               <option value="schattengruppe">Schattengruppe</option>
               <option value="schattenchat">Schattenchat</option>
               <option value="sonstiges">Sonstiges</option>
@@ -1595,7 +1720,7 @@
         <span class="section-marker badge">05</span>
         <div>
           <h2 class="section-title">Onboarding</h2>
-          <p class="section-sub">Funnel „Registrieren Teil 1" – wie viele Personen erreichen jeden Schritt (gezählt über anonyme Geräte-ID, nicht erst ab Login)</p>
+          <p class="section-sub">Funnel Registrierung – wie viele Personen erreichen jeden Schritt von der Telefonnummer bis zum Abschluss (gezählt über eindeutige Onboarding-ID)</p>
         </div>
       </div>
 
@@ -1605,7 +1730,7 @@
         <div class="chart-grid">
           <figure class="chart-card card">
             <div class="card-header chart-card-head">
-              <h3 class="card-title">Funnel – Registrieren Teil 1</h3>
+              <h3 class="card-title">Funnel - Registrierung</h3>
               <button class="btn btn-outline-secondary btn-sm table-toggle" data-target="table-onboarding"><i class="ti ti-table me-1" aria-hidden="true"></i>Tabelle</button>
             </div>
             <div class="card-body chart-canvas-wrap-tall"><canvas id="chart-onboarding"></canvas></div>
@@ -1639,8 +1764,8 @@
       <div class="section-header">
         <span class="section-marker badge">06</span>
         <div>
-          <h2 class="section-title">Drops &amp; Eingänge</h2>
-          <p class="section-sub">Wie viele Drops und Eingänge es gibt und wie gut sie erkannt und zugeordnet werden (drops, eingang). Gelöschte zählen nur bei „gelöscht“ mit.</p>
+          <h2 class="section-title">Ausgänge und Eingänge</h2>
+          <p class="section-sub">Wie viele Ausgänge und Eingänge es gibt und wie gut sie erkannt und zugeordnet werden. Gelöschte zählen nur bei „gelöscht“ mit.</p>
         </div>
       </div>
 
@@ -1648,24 +1773,24 @@
         <div id="status-drops" class="alert alert-info status-line">Lade Daten…</div>
 
         <div class="subsection">
-          <h3 class="subsection-title">Drops</h3>
+          <h3 class="subsection-title">Ausgänge</h3>
 
           <div class="stat-grid">
             <div class="stat-tile card">
               <span class="stat-value" id="stat-drops-gesamt">–</span>
-              <span class="stat-label">Drops gesamt</span>
+              <span class="stat-label">Ausgänge gesamt</span>
             </div>
             <div class="stat-tile card">
               <span class="stat-value" id="stat-drops-pro-nutzer">–</span>
-              <span class="stat-label">Drops pro Nutzer mit Drops</span>
+              <span class="stat-label">Ausgänge pro Nutzer mit Ausgängen</span>
             </div>
             <div class="stat-tile card">
               <span class="stat-value" id="stat-drops-haendler">–</span>
-              <span class="stat-label">der Drops mit erkanntem Händler</span>
+              <span class="stat-label">der Ausgänge mit erkanntem Händler</span>
             </div>
             <div class="stat-tile card">
               <span class="stat-value" id="stat-drops-geloescht">–</span>
-              <span class="stat-label">aller Drops gelöscht</span>
+              <span class="stat-label">aller Ausgänge gelöscht</span>
             </div>
           </div>
 
@@ -1699,7 +1824,7 @@
             </div>
           </div>
 
-          <p class="subsection-sub">Zuordnung: „zugeordnet“ = hat einen Split reduziert (Überweisung erkannt), „ignoriert“ = Vorschlag abgelehnt, „offen“ = nichts passiert.</p>
+          <p class="subsection-sub">Zuordnung: „zugeordnet“ = hat einen Split reduziert (Überweisung erkannt), „offen“ = nichts passiert. Anteile beziehen sich auf alle nicht gelöschten Eingänge.</p>
 
           <div class="chart-grid">
             <figure class="chart-card card">
@@ -1746,8 +1871,8 @@
             <span class="stat-label">Schattenchats pro Nutzer</span>
           </div>
           <div class="stat-tile card">
-            <span class="stat-value" id="stat-entfernte-pro-nutzer">–</span>
-            <span class="stat-label">Entfernte Personen pro Nutzer</span>
+            <span class="stat-value" id="stat-archivierte-chats-pro-nutzer">–</span>
+            <span class="stat-label">Archivierte Chats pro Nutzer</span>
           </div>
           <div class="stat-tile card">
             <span class="stat-value" id="stat-blockierte-pro-nutzer">–</span>
@@ -1755,7 +1880,7 @@
           </div>
           <div class="stat-tile card">
             <span class="stat-value" id="stat-forderung-mit-drop">–</span>
-            <span class="stat-label">der Forderungen haben einen angehängten Drop</span>
+            <span class="stat-label">der Forderungen haben einen angehängten Ausgang</span>
           </div>
         </div>
 
@@ -1767,9 +1892,6 @@
               <button type="button" data-value="text" class="btn btn-sm">Text</button>
               <button type="button" data-value="forderung" class="btn btn-sm">Forderungen</button>
               <button type="button" data-value="zahlung" class="btn btn-sm">Zahlungen</button>
-              <button type="button" data-value="erinnerung" class="btn btn-sm">Erinnerungen</button>
-              <button type="button" data-value="ueberweisung_bestaetigt" class="btn btn-sm">Bestätigte Überweisungen</button>
-              <button type="button" data-value="manuelle_korrektur" class="btn btn-sm">Manuelle Korrekturen</button>
             </div>
           </div>
         </div>
@@ -1787,9 +1909,72 @@
       </div>
     </section>
 
+    <section class="dashboard-section card" data-section="bankhealth" id="bankhealth">
+      <div class="section-header">
+        <span class="section-marker badge">08</span>
+        <div>
+          <h2 class="section-title">Bank Health</h2>
+          <p class="section-sub">Bankverbindungen und Verbindungsfehler bei Registrierung und Reauthentifizierung</p>
+        </div>
       </div>
 
-      <div class="dashboard-sheet" data-dashboard-sheet="finapi" id="finapi" aria-labelledby="tab-finapi" hidden>
+      <div class="section-body">
+        <div id="status-bankhealth" class="alert alert-info status-line">Lade Daten…</div>
+
+        <div class="stat-grid">
+          <div class="stat-tile card">
+            <span class="stat-value" id="stat-bank-aktiv">–</span>
+            <span class="stat-label">aktive Bankverbindungen</span>
+          </div>
+          <div class="stat-tile card">
+            <span class="stat-value" id="stat-bank-abschluss-teil2">–</span>
+            <span class="stat-label">der Registrierungsdurchläufe enden mit einer Bank</span>
+          </div>
+          <div class="stat-tile card">
+            <span class="stat-value" id="stat-bank-fehler">–</span>
+            <span class="stat-label">der Durchläufe mit Verbindungsfehler</span>
+          </div>
+        </div>
+
+        <div class="subsection">
+          <h3 class="subsection-title">Registrierung</h3>
+
+          <div class="chart-grid">
+            <figure class="chart-card card">
+              <div class="card-header chart-card-head">
+                <h3 class="card-title">Verbunden und getrennt pro Tag</h3>
+                <button class="btn btn-outline-secondary btn-sm table-toggle" data-target="table-bank-tage-teil2"><i class="ti ti-table me-1" aria-hidden="true"></i>Tabelle</button>
+              </div>
+              <div class="card-body chart-canvas-wrap"><canvas id="chart-bank-tage-teil2"></canvas></div>
+              <div class="table-view" id="table-bank-tage-teil2" hidden></div>
+            </figure>
+
+          </div>
+        </div>
+
+        <div class="subsection">
+          <h3 class="subsection-title">Reauthentifizieren</h3>
+
+          <div class="chart-grid">
+            <figure class="chart-card card">
+              <div class="card-header chart-card-head">
+                <h3 class="card-title">Verbunden und getrennt pro Tag</h3>
+                <button class="btn btn-outline-secondary btn-sm table-toggle" data-target="table-bank-tage-reauth"><i class="ti ti-table me-1" aria-hidden="true"></i>Tabelle</button>
+              </div>
+              <div class="card-body chart-canvas-wrap"><canvas id="chart-bank-tage-reauth"></canvas></div>
+              <div class="table-view" id="table-bank-tage-reauth" hidden></div>
+            </figure>
+
+          </div>
+        </div>
+
+        <p class="subsection-sub" id="bank-unbekannt-hinweis" hidden></p>
+      </div>
+    </section>
+
+      </div>
+
+      <div class="dashboard-sheet" data-dashboard-sheet="finapi" id="finapi" aria-label="finAPI" hidden>
         <section class="dashboard-section card" data-section="kosten" id="kosten">
           <div class="section-header" role="button" tabindex="0" aria-expanded="true" data-toggle-section>
             <span class="section-marker badge">KOSTEN</span>
@@ -1832,349 +2017,111 @@
           </div>
         </section>
 
-        <section class="dashboard-section card" data-section="trennung" id="trennung">
-          <div class="section-header" role="button" tabindex="0" aria-expanded="true" data-toggle-section>
-            <span class="section-marker badge">INAKTIV</span>
-            <div>
-              <h2 class="section-title">Inaktivitäts-Trennung</h2>
-              <p class="section-sub">Kostenbremse: Am Monatsletzten um 16:30 (Wien) trennt <code>bank-waechter</code> die Bankverbindung aller, die so lange nicht in der App waren (gemessen an screen_besuch). Kein Push davor, kein Hinweis danach – wer zurückkommt, sieht das normale „Bank verbinden“.</p>
-            </div>
-            <span class="chevron" aria-hidden="true">▾</span>
-          </div>
 
-          <div class="section-body">
-            <div id="trennung-status" class="alert alert-info status-line">Lade Inaktivitäts-Trennung…</div>
-
-            <div class="stat-grid compact">
-              <div class="stat-tile card"><span class="stat-value" id="trennung-zahl">–</span><span class="stat-label">Verbindungen würden heute getrennt (gespeicherter Wert)</span></div>
-              <div class="stat-tile card"><span class="stat-value" id="trennung-naechster">–</span><span class="stat-label">nächster Lauf (Monatsletzter 16:30)</span></div>
-            </div>
-
-            <div class="subsection" style="margin-top:0;padding-top:0;border-top:none;">
-              <h3 class="subsection-title">Einstellung</h3>
-              <p class="subsection-sub">Gilt ab dem nächsten Monatsletzten für alle.</p>
-              <div class="alg-grid">
-                <label class="alg-feld">
-                  <span class="alg-label">Tage ohne App bis zur Trennung</span>
-                  <span class="alg-hint">Wer am Monatsletzten so lange nicht in der App war, verliert die Bankverbindung</span>
-                  <span class="alg-eingabe">
-                    <input type="number" class="form-control form-control-sm" id="trennung-tage" min="1" max="365" step="1" />
-                    <span class="alg-einheit">Tage</span>
-                  </span>
-                  <span class="trennung-vorschau" id="trennung-vorschau"></span>
-                </label>
-              </div>
-
-              <div class="aktionen-zeile">
-                <button type="button" class="btn btn-primary btn-sm" id="trennung-speichern" disabled>Speichern</button>
-                <span class="settings-note" id="trennung-hinweis" style="margin:0;"></span>
-              </div>
-            </div>
-
-            <div class="subsection">
-              <h3 class="subsection-title">Probelauf</h3>
-              <p class="subsection-sub">Rechnet den Lauf von <code>bank-waechter</code> für den nächsten Monatsletzten durch – trennt nichts, schreibt nichts, verschickt keine Pushes.</p>
-              <button type="button" class="btn btn-outline-secondary btn-sm" id="trennung-probelauf">Probelauf jetzt</button>
-              <div class="trennung-ergebnis" id="trennung-probelauf-ergebnis"></div>
-            </div>
-          </div>
-        </section>
-
-    <section class="dashboard-section card" data-section="bankhealth" id="bankhealth">
-      <div class="section-header" role="button" tabindex="0" aria-expanded="true" data-toggle-section>
-        <span class="section-marker badge">BANK</span>
-        <div>
-          <h2 class="section-title">Bank Health</h2>
-          <p class="section-sub">Bank-Verbinden-Ablauf: neue und getrennte Verbindungen pro Tag, und wie weit die Nutzer je Durchlauf gekommen sind (bank_flow_event)</p>
-        </div>
-        <span class="chevron" aria-hidden="true">▾</span>
       </div>
 
-      <div class="section-body">
-        <div id="status-bankhealth" class="alert alert-info status-line">Lade Daten…</div>
-
-        <div class="stat-grid">
-          <div class="stat-tile card">
-            <span class="stat-value" id="stat-bank-aktiv">–</span>
-            <span class="stat-label">aktive Bankverbindungen</span>
-          </div>
-          <div class="stat-tile card">
-            <span class="stat-value" id="stat-bank-neu-teil2">–</span>
-            <span class="stat-label">neu verbunden über Registrierung Teil 2</span>
-          </div>
-          <div class="stat-tile card">
-            <span class="stat-value" id="stat-bank-getrennt-teil2">–</span>
-            <span class="stat-label">getrennt über Registrierung Teil 2</span>
-          </div>
-          <div class="stat-tile card">
-            <span class="stat-value" id="stat-bank-neu-reauth">–</span>
-            <span class="stat-label">neu verbunden über Reauthentifizieren</span>
-          </div>
-          <div class="stat-tile card">
-            <span class="stat-value" id="stat-bank-getrennt-reauth">–</span>
-            <span class="stat-label">getrennt über Reauthentifizieren</span>
-          </div>
-          <div class="stat-tile card">
-            <span class="stat-value" id="stat-bank-abschluss-teil2">–</span>
-            <span class="stat-label">der Durchläufe von Teil 2 enden mit einer Bank</span>
-          </div>
-          <div class="stat-tile card">
-            <span class="stat-value" id="stat-bank-fehler">–</span>
-            <span class="stat-label">der Durchläufe mit Verbindungsfehler (Maus drauf: welche)</span>
-          </div>
-        </div>
-
-        <div class="subsection">
-          <h3 class="subsection-title">Registrierung Teil 2</h3>
-          <p class="subsection-sub">Pop-up 1 – noch nie eine Bank verbunden. Der Ablauf endet mit der Drop-Einrichtung.</p>
-
-          <div class="chart-grid">
-            <figure class="chart-card card">
-              <div class="card-header chart-card-head">
-                <h3 class="card-title">Verbunden und getrennt pro Tag</h3>
-                <button class="btn btn-outline-secondary btn-sm table-toggle" data-target="table-bank-tage-teil2"><i class="ti ti-table me-1" aria-hidden="true"></i>Tabelle</button>
-              </div>
-              <div class="card-body chart-canvas-wrap"><canvas id="chart-bank-tage-teil2"></canvas></div>
-              <div class="table-view" id="table-bank-tage-teil2" hidden></div>
-            </figure>
-
-            <figure class="chart-card card">
-              <div class="card-header chart-card-head">
-                <h3 class="card-title">Bis zu welchem Screen gekommen</h3>
-                <button class="btn btn-outline-secondary btn-sm table-toggle" data-target="table-bank-screens-teil2"><i class="ti ti-table me-1" aria-hidden="true"></i>Tabelle</button>
-              </div>
-              <div class="card-body chart-canvas-wrap-tall"><canvas id="chart-bank-screens-teil2"></canvas></div>
-              <div class="table-view" id="table-bank-screens-teil2" hidden></div>
-            </figure>
-          </div>
-        </div>
-
-        <div class="subsection">
-          <h3 class="subsection-title">Reauthentifizieren</h3>
-          <p class="subsection-sub">Pop-up 2 – schon mal verbunden, Zugang abgelaufen. Ohne Drop-Einrichtung.</p>
-
-          <div class="chart-grid">
-            <figure class="chart-card card">
-              <div class="card-header chart-card-head">
-                <h3 class="card-title">Verbunden und getrennt pro Tag</h3>
-                <button class="btn btn-outline-secondary btn-sm table-toggle" data-target="table-bank-tage-reauth"><i class="ti ti-table me-1" aria-hidden="true"></i>Tabelle</button>
-              </div>
-              <div class="card-body chart-canvas-wrap"><canvas id="chart-bank-tage-reauth"></canvas></div>
-              <div class="table-view" id="table-bank-tage-reauth" hidden></div>
-            </figure>
-
-            <figure class="chart-card card">
-              <div class="card-header chart-card-head">
-                <h3 class="card-title">Bis zu welchem Screen gekommen</h3>
-                <button class="btn btn-outline-secondary btn-sm table-toggle" data-target="table-bank-screens-reauth"><i class="ti ti-table me-1" aria-hidden="true"></i>Tabelle</button>
-              </div>
-              <div class="card-body chart-canvas-wrap-tall"><canvas id="chart-bank-screens-reauth"></canvas></div>
-              <div class="table-view" id="table-bank-screens-reauth" hidden></div>
-            </figure>
-          </div>
-        </div>
-
-        <p class="subsection-sub" id="bank-unbekannt-hinweis" hidden></p>
-      </div>
-    </section>
-      </div>
-
-      <div class="dashboard-sheet" data-dashboard-sheet="bonus" id="bonus" aria-labelledby="tab-bonus" hidden>
-        <!-- Bonus Programm (dashboard/sql/bonusgruppen.sql): Ein Nutzer holt
-             2–4 Leute ohne App in eine Bonusgruppe; schaffen alle Konto, Uni
-             und Bank in 7 Tagen, bekommt jeder den Bonus. -->
-        <section class="dashboard-section card" data-section="bonus">
-          <div class="section-header" role="button" tabindex="0" aria-expanded="true" data-toggle-section>
-            <span class="section-marker badge">BON</span>
+      <div class="dashboard-sheet" data-dashboard-sheet="buchhaltung" id="buchhaltung" aria-label="Buchhaltung" hidden>
+        <section class="dashboard-section card" data-section="platzhalter">
+          <div class="section-header">
+            <span class="section-marker badge">BUC</span>
             <div>
-              <h2 class="section-title">Bonusprogramm</h2>
-              <p class="section-sub">Bonusgruppen, Häkchen, Auszahlungen und Einstellungen · Tabellen bonusgruppe, bonusgruppe_mitglied, bonus_auszahlung</p>
+              <h2 class="section-title">Buchhaltung</h2>
+              <p class="section-sub">Finanziell</p>
             </div>
-            <span class="chevron" aria-hidden="true">▾</span>
           </div>
-
           <div class="section-body">
-            <p class="unterseite-intro">Freundesgruppen gemeinsam aktivieren: 3–5 Personen, Uni und Bank verbunden, innerhalb einer Woche. Wird nur aktiviert, wenn der Invite Loop nach drei bis vier Wochen nicht trägt.</p>
-            <div id="bon-status" class="alert alert-info status-line">Lade Bonus Programm…</div>
-
-            <div class="subsection" style="margin-top:0;padding-top:0;border-top:none;">
-              <h3 class="subsection-title">Übersicht</h3>
-              <div class="stat-grid compact">
-                <div class="stat-tile card"><span class="stat-value" id="bon-zahl-gruppen">–</span><span class="stat-label" id="bon-zahl-gruppen-label">Bonusgruppen erstellt</span></div>
-                <div class="stat-tile card"><span class="stat-value" id="bon-zahl-laufend">–</span><span class="stat-label">laufen gerade</span></div>
-                <div class="stat-tile card"><span class="stat-value" id="bon-zahl-erfolgreich">–</span><span class="stat-label">erfolgreich</span></div>
-                <div class="stat-tile card"><span class="stat-value" id="bon-zahl-verpasst">–</span><span class="stat-label">gescheitert (inkl. abgelaufen)</span></div>
-              </div>
-              <div class="stat-grid compact">
-                <div class="stat-tile card"><span class="stat-value" id="bon-zahl-weiter">–</span><span class="stat-label" id="bon-zahl-weiter-label">von Geworbenen erstellt (Ersteller war vorher Bonus-Mitglied)</span></div>
-                <div class="stat-tile card"><span class="stat-value" id="bon-zahl-ausbezahlt">–</span><span class="stat-label">ausbezahlt</span></div>
-                <div class="stat-tile card"><span class="stat-value" id="bon-zahl-offen">–</span><span class="stat-label">noch auszuzahlen</span></div>
-              </div>
-
-              <div class="chart-grid">
-                <figure class="chart-card card">
-                  <div class="card-header chart-card-head">
-                    <h3 class="card-title">Bonusgruppen erstellt / Tag</h3>
-                    <button class="btn btn-outline-secondary btn-sm table-toggle" data-target="table-bon-tage"><i class="ti ti-table me-1" aria-hidden="true"></i>Tabelle</button>
-                  </div>
-                  <div class="card-body chart-canvas-wrap"><canvas id="chart-bon-tage"></canvas></div>
-                  <div class="table-view" id="table-bon-tage" hidden></div>
-                </figure>
-                <figure class="chart-card card">
-                  <div class="card-header chart-card-head">
-                    <h3 class="card-title">Bonusgruppen nach Größe</h3>
-                    <button class="btn btn-outline-secondary btn-sm table-toggle" data-target="table-bon-groesse"><i class="ti ti-table me-1" aria-hidden="true"></i>Tabelle</button>
-                  </div>
-                  <div class="card-body chart-canvas-wrap"><canvas id="chart-bon-groesse"></canvas></div>
-                  <div class="table-view" id="table-bon-groesse" hidden></div>
-                </figure>
-              </div>
-            </div>
-
-            <div class="subsection">
-              <h3 class="subsection-title">Personen in Bonusgruppen</h3>
-              <p class="subsection-sub">Jede Person einmal, auch wenn sie in zwei Bonusgruppen ist (als Mitglied und als Erstellerin). Prozent vom Gesamt.</p>
-              <div class="stat-grid compact">
-                <div class="stat-tile card"><span class="stat-value" id="bon-zahl-personen">–</span><span class="stat-label">Personen insgesamt</span></div>
-                <div class="stat-tile card"><span class="stat-value" id="bon-zahl-schatten">–</span><span class="stat-label" id="bon-zahl-schatten-label">davon Schattenpersonen (noch ohne Konto)</span></div>
-                <div class="stat-tile card"><span class="stat-value" id="bon-zahl-konto">–</span><span class="stat-label" id="bon-zahl-konto-label">davon registriert (Konto erstellt)</span></div>
-              </div>
-              <div class="stat-grid compact">
-                <div class="stat-tile card"><span class="stat-value" id="bon-zahl-uni">–</span><span class="stat-label" id="bon-zahl-uni-label">davon Uni verbunden</span></div>
-                <div class="stat-tile card"><span class="stat-value" id="bon-zahl-bank">–</span><span class="stat-label" id="bon-zahl-bank-label">davon Bank verbunden</span></div>
-              </div>
-            </div>
-
-            <div class="subsection">
-              <h3 class="subsection-title">Einstellungen</h3>
-              <p class="subsection-sub">Höchstbetrag, den DropChat an der Bonusforderung (erste Forderung in der Gruppe) übernimmt – wird beim Erstellen einer Bonusgruppe festgeschrieben, Änderungen gelten nur für neue Gruppen. Ausschalten blendet den Knopf in der App aus; laufende Bonusgruppen bleiben gültig.</p>
-              <h4 class="bon-gruppe-titel">Main</h4>
-              <div class="alg-grid">
-                <div class="alg-feld">
-                  <span class="alg-label">Programm</span>
-                  <span class="alg-hint">Knopf „Bonusgruppe“ auf der Freunde-Seite</span>
-                  <label class="form-check form-switch" style="margin-top:6px;">
-                    <input class="form-check-input" type="checkbox" id="bon-aktiv" />
-                    <span class="form-check-label" id="bon-aktiv-text">aus</span>
-                  </label>
-                </div>
-                <div class="alg-feld">
-                  <span class="alg-label">Zählt als „Uni verbunden“</span>
-                  <span class="alg-hint">Mindestens eine</span>
-                  <div id="bon-unis" class="bon-unis"></div>
-                </div>
-              </div>
-
-              <h4 class="bon-gruppe-titel">Reward</h4>
-              <div class="alg-grid">
-                <label class="alg-feld">
-                  <span class="alg-label">3 Personen</span>
-                  <span class="alg-hint">Ersteller + 2 · DropChat übernimmt bis zu</span>
-                  <span class="alg-eingabe"><input type="number" class="form-control form-control-sm" id="bon-betrag-3" min="0" max="100" step="0.01" /><span class="alg-einheit">€</span></span>
-                </label>
-                <label class="alg-feld">
-                  <span class="alg-label">4 Personen</span>
-                  <span class="alg-hint">Ersteller + 3 · DropChat übernimmt bis zu</span>
-                  <span class="alg-eingabe"><input type="number" class="form-control form-control-sm" id="bon-betrag-4" min="0" max="100" step="0.01" /><span class="alg-einheit">€</span></span>
-                </label>
-                <label class="alg-feld">
-                  <span class="alg-label">5 Personen</span>
-                  <span class="alg-hint">Ersteller + 4 · DropChat übernimmt bis zu</span>
-                  <span class="alg-eingabe"><input type="number" class="form-control form-control-sm" id="bon-betrag-5" min="0" max="100" step="0.01" /><span class="alg-einheit">€</span></span>
-                </label>
-              </div>
-
-              <h4 class="bon-gruppe-titel">Grenzen</h4>
-              <div class="alg-grid">
-                <label class="alg-feld">
-                  <span class="alg-label">Höchstzahl Bonusgruppen</span>
-                  <span class="alg-hint">Insgesamt erstellte Gruppen – leer = unbegrenzt</span>
-                  <span class="alg-eingabe"><input type="number" class="form-control form-control-sm" id="bon-max" min="1" step="1" /><span class="alg-einheit">Gruppen</span></span>
-                </label>
-                <label class="alg-feld">
-                  <span class="alg-label">Maximales Budget</span>
-                  <span class="alg-hint">Was DropChat insgesamt höchstens zahlt – jede Gruppe reserviert ihren Höchstbetrag. Leer = unbegrenzt</span>
-                  <span class="alg-eingabe"><input type="number" class="form-control form-control-sm" id="bon-budget" min="1" step="1" /><span class="alg-einheit">€</span></span>
-                  <span class="alg-hint" id="bon-budget-stand"></span>
-                </label>
-              </div>
-              <div class="aktionen-zeile">
-                <button type="button" class="btn btn-primary btn-sm" id="bon-speichern">Einstellungen speichern</button>
-                <button type="button" class="btn btn-outline-secondary btn-sm" id="bon-ablaufen">Abgelaufene jetzt beenden</button>
-                <span class="settings-note" id="bon-hinweis" style="margin:0;"></span>
-              </div>
-            </div>
-
-            <div class="subsection">
-              <h3 class="subsection-title">Auszahlungen</h3>
-              <p class="subsection-sub">Je erfolgreicher Bonusgruppe mit Bonusforderung: an die Person, die die Bonusforderung erstellt hat – DropChats Anteil an der Bonusforderung, mit der IBAN der verbundenen Bank. Überweisen und hier als ausbezahlt markieren.</p>
-              <div id="bon-auszahlungen"></div>
-            </div>
-
-            <div class="subsection">
-              <h3 class="subsection-title">Bonusgruppen</h3>
-              <p class="subsection-sub">„Mitglieder“ zeigt die drei Häkchen je Person. Konflikt = IBAN bzw. Uni-Mail zählt im Bonusprogramm schon für jemand anderen.</p>
-              <div id="bon-gruppen"></div>
-              <p class="settings-note" id="bon-liste-hinweis"></p>
-            </div>
-          </div>
-        </section>
-
-        <!-- Wann kann das Bonusprogramm aus? Vier Signale aus den Metrik-Daten. -->
-        <section class="dashboard-section card collapsed" data-section="bonus" id="bonus-signale">
-          <div class="section-header" role="button" tabindex="0" aria-expanded="false" data-toggle-section>
-            <span class="section-marker badge">SIG</span>
-            <div>
-              <h2 class="section-title">Signale</h2>
-              <p class="section-sub">Wann das Bonusprogramm abschaltbar sein könnte – trägt das Netzwerk schon ohne Bonus?</p>
-            </div>
-            <span class="chevron" aria-hidden="true">▾</span>
-          </div>
-
-          <div class="section-body">
-            <div id="sig-status" class="alert alert-info status-line">Lade Daten…</div>
-
-            <div class="subsection" style="margin-top:0;padding-top:0;border-top:none;">
-              <h3 class="subsection-title">1 · Neuanmeldungen ohne Bonus</h3>
-              <p class="subsection-sub">Neue aktivierte Nutzer (registriert und Bank verbunden) der letzten 2 Tage nach Quelle – je größer der Anteil ohne Bonusgruppe, desto weniger braucht es den Bonus.</p>
-              <div class="stat-grid compact">
-                <div class="stat-tile card"><span class="stat-value" id="sig-ohne-bonus">–</span><span class="stat-label" id="sig-ohne-bonus-label">kamen nicht über eine Bonusgruppe (letzte 2 Tage)</span></div>
-                <div class="stat-tile card"><span class="stat-value" id="sig-ohne-bonus-vorher">–</span><span class="stat-label">die 2 Tage davor</span></div>
-              </div>
-              <div class="kosten-tabelle-scroll"><table class="kosten-tabelle" id="sig-quellen"></table></div>
-            </div>
-
-            <div class="subsection">
-              <h3 class="subsection-title">2 · Neue Nutzer finden Freunde vor</h3>
-              <p class="subsection-sub">Anteil der Neuanmeldungen, die beim Registrieren schon mindestens einen Kontakt in der App haben (Details: 03 Internes Marketing → Gesamt).</p>
-              <div class="stat-grid compact">
-                <div class="stat-tile card"><span class="stat-value" id="sig-vorfinden">–</span><span class="stat-label" id="sig-vorfinden-label">finden mindestens 1 Kontakt vor (letzte 2 Tage)</span></div>
-              </div>
-            </div>
-
-            <div class="subsection">
-              <h3 class="subsection-title">3 · Bonus-Nutzer bleiben nicht besser als organische</h3>
-              <p class="subsection-sub">Anteil, der in Woche 4 nach der Registrierung (Tag 22–28) die App mindestens einmal geöffnet hat. Bleiben Bonus-Nutzer nicht länger, kauft der Bonus nur Anmeldungen, keine Nutzer.</p>
-              <div class="stat-grid compact">
-                <div class="stat-tile card"><span class="stat-value" id="sig-aktiv-bonus">–</span><span class="stat-label" id="sig-aktiv-bonus-label">Bonusgruppe: in Woche 4 aktiv</span></div>
-                <div class="stat-tile card"><span class="stat-value" id="sig-aktiv-organisch">–</span><span class="stat-label" id="sig-aktiv-organisch-label">alle anderen: in Woche 4 aktiv</span></div>
-              </div>
-            </div>
-
-            <div class="subsection">
-              <h3 class="subsection-title">4 · WU-Durchdringung</h3>
-              <p class="subsection-sub">Ab einem gewissen Punkt hat fast jede Freundesgruppe jemanden in der App – dann verbreitet sie sich von allein.</p>
-              <div class="stat-grid compact">
-                <div class="stat-tile card"><span class="stat-value" id="sig-wu">–</span><span class="stat-label">WU-Studis mit Konto (WU verbunden)</span></div>
-                <div class="stat-tile card"><span class="stat-value" id="sig-wu-bank">–</span><span class="stat-label">davon Bank verbunden</span></div>
-                <div class="stat-tile card"><span class="stat-value" id="sig-wu-neu">–</span><span class="stat-label">neu in den letzten 2 Tagen</span></div>
-              </div>
+            <div class="platzhalter">
+              <i class="ti ti-hammer" aria-hidden="true"></i>
+              <p><strong>Platzhalter</strong> – diese Seite ist noch nicht gebaut.</p>
+              <ul>
+                <li>Einnahmen und Ausgaben</li>
+                <li>Belege und Rechnungen</li>
+              </ul>
             </div>
           </div>
         </section>
       </div>
 
-      <div class="dashboard-sheet" data-dashboard-sheet="support" id="support" aria-labelledby="tab-support" hidden>
+      <div class="dashboard-sheet" data-dashboard-sheet="recht-notizen" id="recht-notizen" aria-label="Notizen" hidden>
+        <section class="dashboard-section card" data-section="notizen">
+          <div class="section-header">
+            <span class="section-marker badge">NOT</span>
+            <div>
+              <h2 class="section-title">Notizen</h2>
+              <p class="section-sub">Seiten mit Titel und Text · wird beim Tippen automatisch gespeichert</p>
+            </div>
+          </div>
+          <div class="section-body">
+            <div class="notizen" data-notizen-bereich="rechtlich"></div>
+          </div>
+        </section>
+      </div>
+
+      <div class="dashboard-sheet" data-dashboard-sheet="vertraege" id="vertraege" aria-label="Rechtstexte &amp; Verträge" hidden>
+        <section class="dashboard-section card" data-section="platzhalter">
+          <div class="section-header">
+            <span class="section-marker badge">VER</span>
+            <div>
+              <h2 class="section-title">Rechtstexte &amp; Verträge</h2>
+              <p class="section-sub">Rechtlich</p>
+            </div>
+          </div>
+          <div class="section-body">
+            <div class="platzhalter">
+              <i class="ti ti-hammer" aria-hidden="true"></i>
+              <p><strong>Platzhalter</strong> – diese Seite ist noch nicht gebaut.</p>
+              <ul>
+                <li>AGB, Datenschutzerklärung, Impressum (Version, gültig ab)</li>
+                <li>Verträge mit Vertragsfristen und Kündigungsterminen</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="dashboard-sheet" data-dashboard-sheet="loeschanfragen" id="loeschanfragen" aria-label="Löschanfragen" hidden>
+        <section class="dashboard-section card" data-section="platzhalter">
+          <div class="section-header">
+            <span class="section-marker badge">DEL</span>
+            <div>
+              <h2 class="section-title">Löschanfragen</h2>
+              <p class="section-sub">Rechtlich</p>
+            </div>
+          </div>
+          <div class="section-body">
+            <div class="platzhalter">
+              <i class="ti ti-hammer" aria-hidden="true"></i>
+              <p><strong>Platzhalter</strong> – diese Seite ist noch nicht gebaut.</p>
+              <ul>
+                <li>Eingegangene Löschanfragen (DSGVO Art. 17) mit Frist und Status</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="dashboard-sheet" data-dashboard-sheet="auftragsverarbeiter" id="auftragsverarbeiter" aria-label="Liste der Auftragsverarbeiter" hidden>
+        <section class="dashboard-section card" data-section="platzhalter">
+          <div class="section-header">
+            <span class="section-marker badge">AVV</span>
+            <div>
+              <h2 class="section-title">Liste der Auftragsverarbeiter</h2>
+              <p class="section-sub">Rechtlich</p>
+            </div>
+          </div>
+          <div class="section-body">
+            <div class="platzhalter">
+              <i class="ti ti-hammer" aria-hidden="true"></i>
+              <p><strong>Platzhalter</strong> – diese Seite ist noch nicht gebaut.</p>
+              <ul>
+                <li>finAPI, Supabase usw. – Zweck, Sitz, AV-Vertrag, Stand</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="dashboard-sheet" data-dashboard-sheet="support" id="support" aria-label="Support" hidden>
         <div id="support-data-status" class="alert alert-info status-line support-status">Lade Daten…</div>
 
         <section class="dashboard-section card collapsed" data-section="support-problem">
@@ -2182,7 +2129,7 @@
             <span class="section-marker badge">PRO</span>
             <div>
               <h2 class="section-title">Problem<span class="seiten-zaehler" id="support-offen-problem" hidden></span></h2>
-              <p class="section-sub">Fehlerberichte aus <code>report</code> mit Account &amp; E-Mail</p>
+              <p class="section-sub">Probleme mit Antwort-E-Mail, auch ohne Konto</p>
             </div>
             <span class="chevron" aria-hidden="true">▾</span>
           </div>
@@ -2197,7 +2144,7 @@
             <span class="section-marker badge">HIL</span>
             <div>
               <h2 class="section-title">Hilfe<span class="seiten-zaehler" id="support-offen-hilfe" hidden></span></h2>
-              <p class="section-sub">Hilfsanfragen aus <code>report</code> mit Account &amp; E-Mail</p>
+              <p class="section-sub">Hilfsanfragen mit Antwort-E-Mail, auch ohne Konto</p>
             </div>
             <span class="chevron" aria-hidden="true">▾</span>
           </div>
@@ -2212,7 +2159,7 @@
             <span class="section-marker badge">FDB</span>
             <div>
               <h2 class="section-title">Feedback<span class="seiten-zaehler" id="support-offen-feedback" hidden></span></h2>
-              <p class="section-sub">Feedback aus <code>report</code> mit Account &amp; E-Mail</p>
+              <p class="section-sub">Feedback mit Antwort-E-Mail, auch ohne Konto</p>
             </div>
             <span class="chevron" aria-hidden="true">▾</span>
           </div>
@@ -2221,13 +2168,17 @@
             <div id="support-liste-feedback" class="support-liste"></div>
           </div>
         </section>
+      </div>
 
-        <section class="dashboard-section card collapsed" data-section="support-meldungen">
-          <div class="section-header" role="button" tabindex="0" aria-expanded="false" data-toggle-section>
+      <div class="dashboard-sheet" data-dashboard-sheet="meldungen" id="meldungen" aria-label="Meldungen" hidden>
+        <div id="meldungen-data-status" class="alert alert-info status-line support-status">Lade Daten…</div>
+
+        <section class="dashboard-section card" data-section="support-meldungen">
+          <div class="section-header" role="button" tabindex="0" aria-expanded="true" data-toggle-section>
             <span class="section-marker badge">MEL</span>
             <div>
               <h2 class="section-title">Meldungen<span class="seiten-zaehler" id="support-offen-meldungen" hidden></span></h2>
-              <p class="section-sub"><code>audit_log</code>, aktion = <code>meldung</code> (Person über account.person_id aufgelöst)</p>
+              <p class="section-sub">Gemeldete Personen und Chats mit Melder, Zeitpunkt und Bearbeitungsstand</p>
             </div>
             <span class="chevron" aria-hidden="true">▾</span>
           </div>
@@ -2238,7 +2189,49 @@
         </section>
       </div>
 
-      <div class="dashboard-sheet" data-dashboard-sheet="einstellungen" id="einstellungen" aria-labelledby="tab-einstellungen" hidden>
+      <div class="dashboard-sheet" data-dashboard-sheet="fehlverhalten" id="fehlverhalten" aria-label="Fehlverhalten" hidden>
+        <section class="dashboard-section card" data-section="platzhalter">
+          <div class="section-header">
+            <span class="section-marker badge">FEH</span>
+            <div>
+              <h2 class="section-title">Fehlverhalten</h2>
+              <p class="section-sub">Betrieb</p>
+            </div>
+          </div>
+          <div class="section-body">
+            <div class="platzhalter">
+              <i class="ti ti-hammer" aria-hidden="true"></i>
+              <p><strong>Platzhalter</strong> – diese Seite ist noch nicht gebaut.</p>
+              <ul>
+                <li>Verstöße von Nutzer:innen und getroffene Maßnahmen</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="dashboard-sheet" data-dashboard-sheet="kalender" id="kalender" aria-label="Kalender" hidden>
+        <section class="dashboard-section card" data-section="platzhalter">
+          <div class="section-header">
+            <span class="section-marker badge">KAL</span>
+            <div>
+              <h2 class="section-title">Kalender</h2>
+              <p class="section-sub">Termine und Fristen</p>
+            </div>
+          </div>
+          <div class="section-body">
+            <div class="platzhalter">
+              <i class="ti ti-hammer" aria-hidden="true"></i>
+              <p><strong>Platzhalter</strong> – diese Seite ist noch nicht gebaut.</p>
+              <ul>
+                <li>Termine, Vertragsfristen, Abgabetermine an einem Ort</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="dashboard-sheet" data-dashboard-sheet="einstellungen" id="einstellungen" aria-label="Einstellungen" hidden>
         <section class="dashboard-section card" data-section="einstellungen">
           <div class="section-header" role="button" tabindex="0" aria-expanded="true" data-toggle-section>
             <span class="section-marker badge">SET</span>
@@ -2284,6 +2277,27 @@
           </div>
         </section>
       </div>
+
+      <div class="dashboard-sheet" data-dashboard-sheet="protokoll" id="protokoll" aria-label="Änderungsprotokoll" hidden>
+        <section class="dashboard-section card" data-section="platzhalter">
+          <div class="section-header">
+            <span class="section-marker badge">LOG</span>
+            <div>
+              <h2 class="section-title">Änderungsprotokoll</h2>
+              <p class="section-sub">Einstellungen</p>
+            </div>
+          </div>
+          <div class="section-body">
+            <div class="platzhalter">
+              <i class="ti ti-hammer" aria-hidden="true"></i>
+              <p><strong>Platzhalter</strong> – diese Seite ist noch nicht gebaut.</p>
+              <ul>
+                <li>Wer hat im Dashboard wann was getan (z. B. Wartungsmodus, „bearbeitet“-Markierungen)</li>
+              </ul>
+            </div>
+          </div>
+        </section>
+      </div>
     </main>
   </div>
 
@@ -2296,5 +2310,11 @@
   <script src="tracking-metriken.js"></script>
   <script src="sitzung.js"></script>
   <script src="dashboard.js"></script>
+  <script src="bestand.js"></script>
+  <script src="wachstum.js"></script>
+  <script src="retention.js"></script>
+  <script src="funnel.js"></script>
+  <script src="support.js"></script>
+  <script src="notizen.js"></script>
 </body>
 </html>

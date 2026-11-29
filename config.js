@@ -2,6 +2,7 @@
 // NIE hier eintragen: Service-Key (sb_secret_… bzw. service_role-JWT).
 // Geschützt wird in der Datenbank: nur wer in dashboard_admin steht, sieht etwas (dashboard_ich).
 window.DASHBOARD_KONFIG = {
-  supabaseUrl: 'https://zkfvswurdsjqtsvqnjge.supabase.co',
-  anonKey: 'sb_publishable_BcGOJBW4wmnHq6pIEZa2IQ_tK69MSSm',
+  supabaseUrl: 'https://egrepwynlnfkkrlnessa.supabase.co',
+  anonKey: 'sb_publishable_ttqHXw6nFH3jbKG-bLqEdw_YituSk_J',
+  apiVersion: 2,
 };

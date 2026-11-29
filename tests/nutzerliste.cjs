@@ -1,0 +1,53 @@
+const fs=require('fs'),assert=require('assert/strict');
+const {JSDOM}=require('jsdom');
+const dir=require('path').resolve(__dirname,'..');
+const dom=new JSDOM(fs.readFileSync(dir+'/dashboard.html','utf8'),{runScripts:'outside-only',url:'http://localhost/',pretendToBeVisual:true});
+const w=dom.window, d=w.document, calls=[];
+w.DASHBOARD_KONFIG={apiVersion:2};
+w.matchMedia=()=>({matches:false,addEventListener(){}});w.scrollTo=()=>{};
+w.Chart=class{constructor(e,c){this.data=c.data;this.options=c.options}destroy(){}update(){}resize(){}};
+w.console.error=()=>{};
+const tick=(ms=20)=>new Promise(r=>setTimeout(r,ms));
+const user=(id,name)=>({account_id:id,anzeigename:name,drop_tag:id,email:'',telefon:'+436641234567',account_erstellt_am:'2026-11-01T12:00:00Z',registriert_am:null});
+let initial, slow;
+w.dashboardFetch=async(path,o={})=>{
+ const args=o.body?JSON.parse(o.body):{};calls.push({path,args});
+ let data;
+ if(path==='/nutzerliste'){
+  if(!args.p_suche&&!args.p_vor)return new Promise(r=>initial=r);
+  if(args.p_suche==='langsam')return new Promise(r=>slow=r);
+  if(args.p_suche==='fehler')return {ok:false,json:async()=>({error:'Testfehler'})};
+  if(args.p_vor)data={eintraege:[user('b','Ben')],gesamt:2,naechster_cursor:null};
+  else data={eintraege:[user('a','<img src=x onerror=alert(1)>')],gesamt:2,naechster_cursor:{zeit:'2026-11-01T12:00:00Z',id:'a'}};
+ }else if(path==='/kosten.json')data={monate:[],quelle:'https://example.test',stand:'2026-11-28'};
+ else if(path==='/data.json')return {ok:false,json:async()=>({error:'Metriken noch nicht verbunden'})};
+ else data={};
+ return {ok:true,json:async()=>data};
+};
+w.eval(fs.readFileSync(dir+'/tracking-metriken.js','utf8'));
+w.eval(fs.readFileSync(dir+'/dashboard.js','utf8'));
+(async()=>{
+ assert(initial,'initialer Abruf gestartet');
+ const input=d.getElementById('nutzer-suche');
+ async function suche(s){input.value=s;input.dispatchEvent(new w.Event('input'));await tick(280)}
+ await suche('langsam');assert(slow);
+ await suche('Anna');
+ assert.equal(d.querySelectorAll('#nutzer-liste tr').length,1);
+ assert.equal(d.querySelectorAll('#nutzer-liste img').length,0,'Namen werden nicht als HTML interpretiert');
+ assert.equal(d.querySelector('#nutzer-liste tr').cells.length,6);
+ assert.equal(d.querySelector('#nutzer-liste tr').cells[3].textContent,'+436641234567','kein doppeltes Plus');
+ assert.equal(d.querySelector('#nutzer-liste tr').cells[5].textContent,'–','kein erfundener Registrierungsabschluss');
+ assert.equal(d.getElementById('nutzer-mehr').hidden,false);
+ const nachricht=d.getElementById('nutzer-liste').textContent;
+ for(const resolve of [initial,slow])resolve({ok:true,json:async()=>({eintraege:[user('alt','Veraltete Antwort')],gesamt:1,naechster_cursor:null})});
+ await tick();assert.equal(d.getElementById('nutzer-liste').textContent,nachricht,'veraltete Antworten überschreiben Suchresultat nicht');
+ d.getElementById('nutzer-mehr').click();await tick();
+ assert.equal(d.querySelectorAll('#nutzer-liste tr').length,2,'nächste Seite angehängt');
+ assert.equal(d.getElementById('nutzer-mehr').hidden,true,'letzte Seite ohne weiteren Abruf');
+ assert.equal(calls.filter(c=>c.path==='/nutzerliste').at(-1).args.p_vor_id,'a');
+ await suche('fehler');
+ assert(d.getElementById('nutzer-status').classList.contains('error'),'Ladefehler sichtbar');
+ assert.equal(d.getElementById('stat-nutzer-anzahl').textContent,'–','Fehler nicht als null Nutzer');
+ console.log('OK: serverseitige Suche, Cursor, Nachladen, getrennte Datumsfelder, XSS, Antwortreihenfolge, Metrikfehler-Isolation und Fehleranzeige.');
+ dom.window.close();
+})().catch(e=>{console.error(e);dom.window.close();process.exitCode=1});

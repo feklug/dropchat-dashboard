@@ -1,17 +1,25 @@
 # DropChat Dashboard Dev
 
-Kopie des alten Dashboards (`/Users/hsg/drop-app/dashboard_live`), verbunden mit der neuen App
-(Projekt **dropchat-dev**, `zkfvswurdsjqtsvqnjge`). Promoter-Programm entfernt.
+Basis ist das frühere Dashboard, angebunden an die neue App (Supabase-Projekt dropchat-dev, `egrepwynlnfkkrlnessa`).
+`config.js` zeigt auf dieses Projekt, mit `apiVersion: 2`. Plan und Fortschritt: `/Users/hsg/Desktop/DropChat Prozesse/Version-6.md`.
 
 Statische Seite ohne Server und ohne Service-Key. Anmeldung per E-Mail-Code (Supabase Auth).
 Ob jemand etwas sieht, entscheidet allein die Datenbank: nur wer in `dashboard_admin` steht
 (`dashboard_ich`, `_dashboard_pruefen`). `config.js` enthält nur öffentliche Werte
-(Projekt-URL und Publishable-Key, dieselben wie in der App). **Nie** einen Service-Key eintragen.
+(Projekt-URL und Publishable-Key des jeweils konfigurierten Backends). **Nie** einen Service-Key eintragen.
+
+## Datenbank (App-Repo `supabase/migrations`)
+
+- `…29`–`…38`: Zugang, Nutzerliste, Support, Bestand, Registrierung, Nutzung, Retention, Onboarding, Bank-Ablauf.
+- `…40_dashboard_notizen`: Notiz-Seiten (Overview, Rechtlich).
+- `…41_dashboard_kosten`: finAPI-Preise und Nutzer je Monat.
+
+- `…44_wartungsmodus`: `app_config` (für alle lesbar, Realtime) und `dashboard_setze_wartungsmodus`. Die App zeigt bei aktivem Modus sofort die Wartungsseite (wie App Prod).
 
 ## Lokal starten
 
 ```bash
-python3 -m http.server 8800 --bind 127.0.0.1 --directory "/Users/hsg/Desktop/DropChat Dashboard Dev"
+python3 -m http.server 8800 --bind 127.0.0.1 --directory "/Users/hsg/Desktop/DropChat Dashboard "
 ```
 
 Dann <http://127.0.0.1:8800> öffnen.
@@ -35,9 +43,15 @@ Dann <http://127.0.0.1:8800> öffnen.
 |---|---|
 | `index.html`, `app.js` | Login (E-Mail-Code), danach weiter zu `dashboard.html` |
 | `dashboard.html`, `dashboard.js` | die Auswertungen |
-| `sitzung.js` | prüft den Zugang, holt die Daten über Datenbankfunktionen (`dashboard_tabelle`, `dashboard_kosten` …) |
+| `sitzung.js` | prüft den Zugang, holt die Daten über Datenbankfunktionen (`dashboard_bestand`, `dashboard_kosten` …) |
 | `finapiKosten.js` | Kostenrechnung; Preise aus `dashboard_finapi_preise` |
 | `tracking-metriken.js` | Öffnungen und Verweildauer (Retention) |
+| `funnel.js` | App-Dev-API 2: sechs beobachtete Registrierungsschritte, Versuchszähler, Messlücken und sichere Diagramm-/Tabellenansicht |
+| `retention.js` | App-Dev-API 2: aggregierte Kalender-/Kohortenansicht, belegte Nenner, Messlücken/Abdeckung und App-Versionen |
+| `wachstum.js` | App-Dev-API 2: belegte Registrierungen, serverseitige Chat-/Quellenfilter, unbekannte Altstände und stabile Tagesachse |
+| `bestand.js` | App-Dev-API 2: aggregierte Ausgänge/Eingänge, Chatstruktur und aktiver Bankbestand ohne Rohdaten |
+| `support.js` | App-Dev-API 2: paginierte Support-/Meldungslisten, unabhängige Fehlerzustände, offene Zähler und Bearbeitung |
+| `notizen.js` | Notiz-Seiten (Overview, Rechtlich); Datenbank: `dashboard_notiz*` aus `…40_dashboard_notizen.sql` im App-Repo |
 | `config.js` | öffentliche Projekt-URL und Publishable-Key |
 
 ## Zugang entziehen
@@ -47,19 +61,45 @@ delete from public.dashboard_admin
  where auth_user_id = (select id from auth.users where email = 'name@adresse.at');
 ```
 
-## Stand (14.11.2026)
-
-Geprüft auf dropchat-dev: alle 27 Datenquellen (inkl. `bonus_mitglied`) von `dashboard_tabelle` sowie `dashboard_ich`,
-`dashboard_kosten`, `dashboard_trennung`, `dashboard_nutzerliste` und die Bonus-Funktionen (`dashboard_bonus`, `dashboard_bonus_einstellungen`, `dashboard_bonus_ablaufen`) laufen ohne Fehler. Die Login-Seite
-lädt ohne Konsolenfehler.
-
 ## Offen
 
-- Kein Admin in `dashboard_admin` auf dev → noch niemand kann sich anmelden (siehe „Einrichten“).
-- Bonus: Auszahlungen sind nur eine Liste (was DropChat aus übernommenen Bonusforderungen überweisen muss);
-  „als ausbezahlt markieren“ gibt es nicht, weil es keine Auszahlungs-Tabelle gibt (`mds/Ziel-Bonus.md`).
-- Retention und Bank-Funnel füllen sich erst mit dem neuen iOS-Build (die App schreibt `screen_besuch` und
-  `bank_flow_event` ab jetzt). Ältere Zeiträume bleiben leer. Den Screen „drop“ gibt es nicht mehr.
-- Probelauf der Inaktivitäts-Trennung: Weg geprüft (CORS, Nicht-Admins werden abgelehnt), mit Admin-Login noch
-  nicht durchgespielt.
 - Veröffentlichen (GitHub Pages) ist nicht eingerichtet; die alte Action lag im Repo `drop-app`.
+- Zusätzliche Messung (Bildschirm-Besuche, Bank-Ablauf im Detail) kommt in einer späteren Version.
+
+## Verwaltungs-Integrationstests
+
+Verwendet jsdom aus den bereits vorhandenen Entwicklungsabhängigkeiten der benachbarten App Dev. Im Dashboard-Ordner ausführen:
+
+```bash
+NODE_PATH="../DropChat App Dev/node_modules" node tests/nutzerliste.cjs
+NODE_PATH="../DropChat App Dev/node_modules" node tests/support.cjs
+NODE_PATH="../DropChat App Dev/node_modules" node tests/bestand.cjs
+NODE_PATH="../DropChat App Dev/node_modules" node tests/wachstum.cjs
+node tests/sitzung.cjs
+NODE_PATH="../DropChat App Dev/node_modules" node tests/funnel.cjs
+NODE_PATH="../DropChat App Dev/node_modules" node tests/retention.cjs
+```
+
+Die Tests verwenden das tatsächliche HTML, dashboard.js und support.js mit simulierten Datenantworten. Geprüft werden serverseitige Suche, Cursorseiten, verspätete Antworten, sichere Freitextanzeige, fehlende Abschlussdaten und die Unabhängigkeit von Fehlern beim Metrikladen. Es wird keine echte Supabase-Verbindung hergestellt.
+
+Der Support-Test prüft zusätzlich unabhängige Fehlerzustände, vollständige offene Zähler trotz Cursorseiten, Gastanfragen, Bearbeitungsfehler und Schutz vor konkurrierenden Aktionen.
+
+Der Bestandstest prüft zusätzlich Kennzahlen/Nenner, Kategorietexte, leere Kohorten, Fehler-/Cacheverhalten und das Ausbleiben alter Rohdatenabrufe in API 2. Der letzte bestätigte Stand bleibt auch bei einem Themewechsel nach Ladefehler erhalten.
+
+Der Sitzungsbrückentest benötigt nur Node und prüft die echten RPC-Zuordnungen mit simuliertem Supabase-Client sowie das Ausbleiben von Datenabrufen ohne bestätigten Adminzugang. Die Wachstums-API und ihre API-2-Ansicht sind vorbereitet. Aktivierung zusammen mit dem neuen Backend nach Bereitstellung der kompatiblen Funktionen.
+
+Der Wachstumstest prüft die echte Ansicht einschließlich dynamischer Chatfilter, Quellen, Antwortreihenfolge, unbekannter Altstände, stabiler Zeitachse und Datenerhalt bei Ladefehlern.
+
+Die private Nutzungs-Datenschicht ist mit Migration 33 im App-Dev-Backend bereitgestellt. Der App-Client-Tracker ist inzwischen angeschlossen und mit 139 App-Tests geprüft. Migration 34 liefert geschützte Retention-Aggregate für Kalender/Kohorten mit belegten Nennern, Messabdeckung und tatsächlichen App-Versionen; POST /retention ist in der Verbindungsbrücke angeschlossen. Ohne instrumentierte Konten sind Mittelwerte null. Die sichtbare API-2-Retention-Ansicht ist mit beiden Modi, Filtern, Tabellen, Versionsübersicht und unabhängigen Fehlerzuständen angeschlossen. tests/retention.cjs prüft unter anderem null gegenüber echter Nullnutzung, Abdeckung, Filterrennen, unsichere Versionstexte, Cache und Sichtbarkeit; zusätzlich mit markierten synthetischen Testdaten im lokalen Browser geprüft. config.js bleibt bis zur Gesamtanbindung unverändert. Ein vorbereiteter Serverendpunkt bedeutet noch keine aufgezeichnete Nutzung oder Geräteabnahme.
+
+
+Migration 35 bereitet den Registrierungs-Funnel mit privaten Versuchen/Schritten, sicherer Verknüpfung zur verifizierten Auth-Identität und serverseitig beobachtetem Bankabschluss vor. Die Erstanlage ist ausschließlich über service_role möglich und atomar begrenzt. Der begrenzte Edge-Proxy onboarding-messung ist in Dev bereitgestellt und verlangt eine serverseitig verifizierte (vor SMS ggf. anonyme) Sitzung. Täglich wechselnder HMAC der bestätigten Auth-ID als Begrenzungsquelle; keine IP-/Identitätsheader als Vertrauensgrundlage. App-Erfassung ist inzwischen in Telefon/Code/Passwort und konkreter Bankwahl angeschlossen; Migration 36 und funnel.js schließen jetzt die aggregierte API-2-Funnelansicht an; der Serverstand allein bedeutet noch keine aktive Funnel-Messung. Bestehende Logins/Resets und historische fehlende Schritte werden nicht nachträglich als neue Registrierung gezählt.
+
+
+Der Funnel-Endpunkt ist mit 38 neuen Tests und dem vollständigen Edge-Testlauf (11 Dateien) geprüft. Live wurden nur ungültige/unauthentifizierte Anfragen und Preflight geprüft; keine Messversuche erzeugt. Die App-Anbindung nutzt einen eigenen anonymen Statistik-Client, damit optionale Messung und primärer Login getrennt bleiben. Stabiler Offlinepuffer, lokale Nummernbindung und gepinnte Haupttoken sind mit 26 neuen App-Tests geprüft; gesamte App-Serie 165 Tests/17 Suiten erfolgreich. Die sichtbare API-2-Funnel-Anbindung ist mit Grafik, Tabelle, Messlücken und unbekannten historischen Ständen umgesetzt. Geräte-/SMS-/Bankabnahme steht noch aus.
+
+
+Die Funnel-Auswertung liefert nur Admin-Aggregate über GET /onboarding.json. Anteile beziehen sich auf alle erfassten Versuche; Beobachtungslücken werden nicht aufgefüllt und nicht als sichere Abbrüche interpretiert. Testkonten ausgeschlossen, Konten ohne Messversuch separat ausgewiesen. tests/funnel.cjs und die vollständigen sieben Dashboard-Tests bestanden; lokale Browserprüfung ausschließlich mit markierten synthetischen Daten. config.js bleibt bis zur Gesamtanbindung unverändert.
+
+
+Migration 37 bereitet Bank Health mit privaten Flow-/Verbindungsereignissen und nullable Ursprungs-/Durchlaufverweisen vor. Neue tatsächliche Bankzustandsänderungen werden serverseitig beobachtet; alte Durchläufe nicht rekonstruiert. Nur ausgewählte nutzbare Konten bestätigen Bankerfolg, Freigabeablauf und echte Trennung sind getrennte Ereignisse. 71 SQL-Prüfungen zur Grundlage; Migration 38 ergänzt mit 20 weiteren Prüfungen das unveränderliche Erneuerungsziel. Vollständiger Stand: 1008 SQL-Tests. Die finapi-Serverbrücke ist in Dev bereitgestellt und mit 29 neuen Router-/Messhelfertests sowie der vollständigen Edge-Serie (12 Dateien) geprüft. Optionale eigene Flow-ID, private Formularwiederaufnahme, echte Kontowahl und atomarer frischer Bankstand sind angeschlossen; unbekannte alte Flows bleiben unbekannt. App-Flow-IDs und die Bank-Health-Aggregatansicht folgen noch; keine vorzeitige Aktivierung.
