@@ -630,6 +630,7 @@ async function ladeDaten() {
 
   aktualisiereSupportDaten();
   initialisiereWartungsmodusSchalter((alles.app_config && alles.app_config[0]) || { wartungsmodus: false });
+  initialisiereSendenSchalter((alles.app_config && alles.app_config[0]) || {});
 }
 
 function berechneKohorte() {
@@ -1788,8 +1789,6 @@ function zeichneDropHealth() {
   setze('stat-drops-pro-nutzer', d.nutzerMitDrops.size ? (d.aktiv.length / d.nutzerMitDrops.size).toFixed(1) : '–');
   const mitHaendler = d.aktiv.filter((x) => x.hatHaendler).length;
   setze('stat-drops-haendler', pct(mitHaendler, d.aktiv.length), `${mitHaendler} von ${d.aktiv.length}`);
-  const geloescht = d.drops.length - d.aktiv.length;
-  setze('stat-drops-geloescht', pct(geloescht, d.drops.length), `${geloescht} von ${d.drops.length}`);
 
   setze('stat-eingang-gesamt', String(d.eingangAktiv.length));
   const eingangMitAbsender = d.eingangAktiv.filter((e) => e.merchant_id).length;
@@ -2027,6 +2026,54 @@ function initialisiereEinstellungen() {
       button.disabled = false;
     }
   });
+}
+
+// Senden-Knopf: je ein Schalter für ausgeloggt und eingeloggt, schreibt über
+// dashboard_setze_senden nach app_config; die App zeigt „Senden“ neben „Fordern“
+// sofort (Realtime). Ohne die Spalten (alte Datenbank) bleiben beide aus.
+function initialisiereSendenSchalter(appConfig) {
+  const status = document.getElementById('settings-senden-status');
+  const schalter = [...document.querySelectorAll('[data-senden-zustand]')];
+  if (!status || !schalter.length) return;
+
+  const stand = { ausgeloggt: Boolean(appConfig.senden_ausgeloggt), eingeloggt: Boolean(appConfig.senden_eingeloggt) };
+  function zeigeZustand() {
+    for (const checkbox of schalter) {
+      const zustand = checkbox.dataset.sendenZustand;
+      checkbox.checked = stand[zustand];
+      document.getElementById(`settings-senden-${zustand}-label`).textContent = stand[zustand] ? 'An' : 'Aus';
+    }
+    const an = Object.keys(stand).filter((k) => stand[k]);
+    status.textContent = an.length ? `Senden ist sichtbar: ${an.join(' und ')}.` : 'Senden ist ausgeblendet.';
+  }
+  zeigeZustand();
+
+  for (const checkbox of schalter) {
+    if (checkbox.dataset.verbunden) continue;
+    checkbox.dataset.verbunden = '1';
+    checkbox.addEventListener('change', async () => {
+      const zustand = checkbox.dataset.sendenZustand;
+      const an = checkbox.checked;
+      checkbox.disabled = true;
+      status.textContent = 'Speichere…';
+      try {
+        const res = await dashboardFetch('/setze-senden', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ zustand, an }),
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        stand[zustand] = an;
+        zeigeZustand();
+      } catch (err) {
+        console.error('Senden-Knopf konnte nicht gesetzt werden:', err);
+        zeigeZustand();
+        status.textContent = 'Fehler beim Speichern.';
+      } finally {
+        checkbox.disabled = false;
+      }
+    });
+  }
 }
 
 // Wartungsarbeiten-Schalter: schreibt über dashboard_setze_wartungsmodus
@@ -2288,7 +2335,8 @@ document.getElementById('f4-kategorie').addEventListener('click', (e) => {
   document.querySelectorAll('#f4-kategorie button').forEach((b) => b.classList.remove('active'));
   btn.classList.add('active');
   chatHealthFilterState.kategorie = btn.dataset.value;
-  zeichneChatHealthChart();
+  // API 2 hat keine Rohdaten; dort zeichnet chathealth.js.
+  if (rohdaten) zeichneChatHealthChart();
 });
 
 document.querySelectorAll('.table-toggle').forEach((btn) => {
@@ -2308,11 +2356,14 @@ async function main() {
     dashboardFetch('/wartungsmodus.json')
       .then(async (res) => {
         if (!res.ok) throw new Error(String(res.status));
-        initialisiereWartungsmodusSchalter(await res.json());
+        const appConfig = await res.json();
+        initialisiereWartungsmodusSchalter(appConfig);
+        initialisiereSendenSchalter(appConfig);
       })
       .catch((err) => {
         console.error('Wartungsmodus nicht geladen:', err);
         document.getElementById('settings-wartungsmodus-status').textContent = 'Status nicht geladen.';
+        document.getElementById('settings-senden-status').textContent = 'Status nicht geladen.';
       });
     return;
   }

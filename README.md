@@ -16,6 +16,7 @@ Ob jemand etwas sieht, entscheidet allein die Datenbank: nur wer in `dashboard_a
 - `…56_dashboard_dokumente`: privater Storage-Bucket `dashboard-dokumente` (Overview → Dokumente), nur Admins, bis 20 MB je Datei.
 
 - `…44_wartungsmodus`: `app_config` (für alle lesbar, Realtime) und `dashboard_setze_wartungsmodus`. Die App zeigt bei aktivem Modus sofort die Wartungsseite (wie App Prod).
+- `…64_senden_knopf`: `app_config.senden_ausgeloggt` / `senden_eingeloggt` und `dashboard_setze_senden` (Einstellungen → Senden-Knopf). Ist er für einen Zustand an, zeigt die App neben „Fordern“ auch „Senden“ (führt zu „Senden kommt bald“).
 
 ## Lokal starten
 
@@ -51,8 +52,9 @@ Dann <http://127.0.0.1:8800> öffnen.
 | `retention.js` | App-Dev-API 2: aggregierte Kalender-/Kohortenansicht, belegte Nenner, Messlücken/Abdeckung und App-Versionen |
 | `wachstum.js` | App-Dev-API 2: belegte Registrierungen, serverseitige Chat-/Quellenfilter, unbekannte Altstände und stabile Tagesachse |
 | `bestand.js` | App-Dev-API 2: aggregierte Ausgänge/Eingänge, Chatstruktur und aktiver Bankbestand ohne Rohdaten |
+| `chathealth.js` | App-Dev-API 2: Chat Health → „Nachrichten gesendet / Nutzer“ je Tag seit Registrierung (`dashboard_chat_kohorte`, Migration 58) |
 | `support.js` | App-Dev-API 2: paginierte Support-/Meldungslisten, unabhängige Fehlerzustände, offene Zähler und Bearbeitung |
-| `notizen.js` | Notiz-Seiten (Overview, Rechtlich); Datenbank: `dashboard_notiz*` aus `…40_dashboard_notizen.sql` im App-Repo |
+| `notizen.js` | Notiz-Seiten (Overview, Strategie, Rechtlich); Datenbank: `dashboard_notiz*` aus `…40_dashboard_notizen.sql` und `…57_dashboard_notizen_strategie.sql` im App-Repo |
 | `dokumente.js` | Dokumente (Overview): hochladen, Text ansehen, herunterladen, löschen; Speicher über `window.dashboardDokumente` in `sitzung.js` |
 | `config.js` | öffentliche Projekt-URL und Publishable-Key |
 
@@ -76,6 +78,7 @@ Verwendet jsdom aus den bereits vorhandenen Entwicklungsabhängigkeiten der bena
 NODE_PATH="../DropChat App Dev/node_modules" node tests/nutzerliste.cjs
 NODE_PATH="../DropChat App Dev/node_modules" node tests/support.cjs
 NODE_PATH="../DropChat App Dev/node_modules" node tests/bestand.cjs
+NODE_PATH="../DropChat App Dev/node_modules" node tests/chathealth.cjs
 NODE_PATH="../DropChat App Dev/node_modules" node tests/wachstum.cjs
 node tests/sitzung.cjs
 NODE_PATH="../DropChat App Dev/node_modules" node tests/funnel.cjs

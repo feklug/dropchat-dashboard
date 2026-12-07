@@ -516,6 +516,12 @@
     .seiten-schleier { position: fixed; inset: 0; z-index: 30; display: block; background: rgba(0, 0, 0, .4); }
     .seiten-link, .seiten-unterlink { min-height: 44px; }
   }
+  .link-formular { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .link-formular .btn { white-space: nowrap; }
+  @media (max-width: 760px) { .link-formular { grid-template-columns: 1fr; } }
+  .link-tabelle td { vertical-align: middle; }
+  .link-tabelle .link-aktionen { white-space: nowrap; text-align: right; }
+  .link-tabelle code { font-size: 12.5px; }
 </style>
 </head>
 <body>
@@ -556,7 +562,7 @@
           <i class="ti ti-chevron-down seiten-pfeil" aria-hidden="true"></i>
         </button>
         <div class="seiten-unterliste" id="gruppe-strategie-liste" hidden>
-          <button class="seiten-unterlink seiten-platzhalter" type="button" data-dashboard-tab="ideen">
+          <button class="seiten-unterlink" type="button" data-dashboard-tab="ideen">
             <span class="seiten-name">Notizen für Ideen</span>
           </button>
           <button class="seiten-unterlink seiten-gruppe" type="button" id="tab-metriken" aria-controls="metriken-liste" aria-expanded="false">
@@ -591,6 +597,10 @@
             <button class="seiten-unterlink" type="button" data-dashboard-metrik="bankhealth">
               <span class="seiten-nummer">08</span>
               <span class="seiten-name">Bank Health</span>
+            </button>
+            <button class="seiten-unterlink" type="button" data-dashboard-metrik="website">
+              <span class="seiten-nummer">09</span>
+              <span class="seiten-name">Website</span>
             </button>
           </div>
         </div>
@@ -758,22 +768,16 @@
       </div>
 
       <div class="dashboard-sheet" data-dashboard-sheet="ideen" id="ideen" aria-label="Notizen für Ideen" hidden>
-        <section class="dashboard-section card" data-section="platzhalter">
+        <section class="dashboard-section card" data-section="notizen">
           <div class="section-header">
             <span class="section-marker badge">IDE</span>
             <div>
               <h2 class="section-title">Notizen für Ideen</h2>
-              <p class="section-sub">Strategie</p>
+              <p class="section-sub">Seiten mit Titel und Text · wird beim Tippen automatisch gespeichert</p>
             </div>
           </div>
           <div class="section-body">
-            <div class="platzhalter">
-              <i class="ti ti-hammer" aria-hidden="true"></i>
-              <p><strong>Platzhalter</strong> – diese Seite ist noch nicht gebaut.</p>
-              <ul>
-                <li>Ideen sammeln, bewerten und priorisieren</li>
-              </ul>
-            </div>
+            <div class="notizen" data-notizen-bereich="strategie"></div>
           </div>
         </section>
       </div>
@@ -1092,10 +1096,6 @@
               <span class="stat-value" id="stat-drops-haendler">–</span>
               <span class="stat-label">der Ausgänge mit erkanntem Händler</span>
             </div>
-            <div class="stat-tile card">
-              <span class="stat-value" id="stat-drops-geloescht">–</span>
-              <span class="stat-label">aller Ausgänge gelöscht</span>
-            </div>
           </div>
 
           <div class="chart-grid">
@@ -1273,6 +1273,80 @@
         </div>
 
         <p class="subsection-sub" id="bank-unbekannt-hinweis" hidden></p>
+      </div>
+    </section>
+
+    <section class="dashboard-section card" data-section="website" id="website">
+      <div class="section-header">
+        <span class="section-marker badge">09</span>
+        <div>
+          <h2 class="section-title">Website</h2>
+          <p class="section-sub">Seitenaufrufe auf getdrop.chat je Tag – ohne Cookies, IP-Adressen oder Browserdaten, daher keine eindeutigen Besucher</p>
+        </div>
+      </div>
+
+      <div class="section-body">
+        <div id="status-website" class="alert alert-info status-line">Lade Daten…</div>
+
+        <div class="stat-grid">
+          <div class="stat-tile card">
+            <span class="stat-value" id="stat-website-heute">–</span>
+            <span class="stat-label">Aufrufe heute</span>
+          </div>
+          <div class="stat-tile card">
+            <span class="stat-value" id="stat-website-7">–</span>
+            <span class="stat-label">Aufrufe letzte 7 Tage</span>
+          </div>
+          <div class="stat-tile card">
+            <span class="stat-value" id="stat-website-30">–</span>
+            <span class="stat-label">Aufrufe letzte 30 Tage</span>
+          </div>
+          <div class="stat-tile card">
+            <span class="stat-value" id="stat-website-gesamt">–</span>
+            <span class="stat-label" id="stat-website-gesamt-label">Aufrufe insgesamt</span>
+          </div>
+        </div>
+
+        <div class="filter-row">
+          <div class="filter">
+            <span class="filter-label">Zeitraum</span>
+            <div class="segmented btn-group" id="f9-zeitraum" role="group">
+              <button type="button" data-value="7" class="btn btn-sm">7 Tage</button>
+              <button type="button" data-value="30" class="btn btn-sm active">30 Tage</button>
+              <button type="button" data-value="90" class="btn btn-sm">90 Tage</button>
+              <button type="button" data-value="alles" class="btn btn-sm">Alles</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-grid">
+          <figure class="chart-card card">
+            <div class="card-header chart-card-head">
+              <h3 class="card-title">Aufrufe pro Tag</h3>
+              <button class="btn btn-outline-secondary btn-sm table-toggle" data-target="table-website-tage"><i class="ti ti-table me-1" aria-hidden="true"></i>Tabelle</button>
+            </div>
+            <div class="card-body chart-canvas-wrap"><canvas id="chart-website"></canvas></div>
+            <div class="table-view" id="table-website-tage" hidden></div>
+          </figure>
+        </div>
+
+        <div class="subsection">
+          <h3 class="subsection-title">Aufrufe je Seite</h3>
+          <p class="subsection-sub" id="website-seiten-sub">Im gewählten Zeitraum, sortiert nach Aufrufen.</p>
+          <div class="table-view" id="table-website-seiten"></div>
+        </div>
+
+        <div class="subsection">
+          <h3 class="subsection-title">Links</h3>
+          <p class="subsection-sub">Eigene Links für Instagram, Flyer &amp; Co. Jeder Link führt zu getdrop.chat/app (App laden); gezählt wird jeder Klick. Klicks im gewählten Zeitraum und insgesamt.</p>
+          <form class="link-formular" id="link-formular" autocomplete="off">
+            <input type="text" class="form-control" id="link-name" placeholder="Name, z. B. Instagram Bio" aria-label="Name des Links" maxlength="80" required />
+            <input type="text" class="form-control" id="link-code" placeholder="Kürzel (optional)" aria-label="Kürzel (optional)" maxlength="40" pattern="[a-zA-Z0-9\-]{2,40}" />
+            <button class="btn btn-primary btn-sm" type="submit" id="link-anlegen"><i class="ti ti-link me-1" aria-hidden="true"></i>Link erstellen</button>
+          </form>
+          <div id="link-status" class="status-line" role="status" hidden></div>
+          <div class="table-view link-tabelle" id="table-website-links"></div>
+        </div>
       </div>
     </section>
 
@@ -1577,6 +1651,24 @@
                 <p class="settings-note" id="settings-wartungsmodus-status">Lade Status…</p>
                 <p class="settings-note">Schaltet in der App <strong>sofort</strong> (Realtime) für alle Nutzer:innen nur noch den Wartungs-Screen ein/aus – auch für nicht eingeloggte. Notfall-Schalter, z. B. bei einem kritischen Fehler.</p>
               </div>
+
+              <div class="setting-panel card">
+                <h3>Senden-Knopf</h3>
+                <div class="control-row">
+                  <label class="form-check form-switch" style="margin-bottom:0;">
+                    <input class="form-check-input" type="checkbox" id="settings-senden-ausgeloggt" data-senden-zustand="ausgeloggt" />
+                    <span class="form-check-label">Ausgeloggt: <span id="settings-senden-ausgeloggt-label">Aus</span></span>
+                  </label>
+                </div>
+                <div class="control-row">
+                  <label class="form-check form-switch" style="margin-bottom:0;">
+                    <input class="form-check-input" type="checkbox" id="settings-senden-eingeloggt" data-senden-zustand="eingeloggt" />
+                    <span class="form-check-label">Eingeloggt: <span id="settings-senden-eingeloggt-label">Aus</span></span>
+                  </label>
+                </div>
+                <p class="settings-note" id="settings-senden-status">Lade Status…</p>
+                <p class="settings-note">Zeigt in der App <strong>sofort</strong> (Realtime) neben jedem „Fordern“ auch „Senden“ (Home, Chat, Profile). Antippen öffnet die Seite „Senden kommt bald“.</p>
+              </div>
             </div>
           </div>
         </section>
@@ -1615,6 +1707,8 @@
   <script src="sitzung.js"></script>
   <script src="dashboard.js"></script>
   <script src="bestand.js"></script>
+  <script src="chathealth.js"></script>
+  <script src="website.js"></script>
   <script src="wachstum.js"></script>
   <script src="retention.js"></script>
   <script src="funnel.js"></script>

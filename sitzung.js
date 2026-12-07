@@ -124,6 +124,14 @@
   // (dashboard/sql/dashboard_lesen.sql, dashboard_schreiben.sql).
   const ENDPUNKTE = {
     'GET /bestand.json': () => rpc('dashboard_bestand'),
+    'GET /chat-kohorte.json': () => rpc('dashboard_chat_kohorte'),
+    'GET /website.json': () => rpc('dashboard_website'),
+    // Tracking-Links (…68_website_links): anlegen, löschen, Klicks je Tag.
+    'GET /website-links.json': () => rpc('dashboard_website_links'),
+    'POST /website-link-anlegen': (body) => rpc('dashboard_website_link_anlegen', {
+      p_name: body.name, p_ziel: body.ziel, p_code: body.code || null,
+    }),
+    'POST /website-link-loeschen': (body) => rpc('dashboard_website_link_loeschen', { p_link_id: body.link_id }),
     'GET /onboarding.json': () => rpc('dashboard_onboarding'),
     'POST /retention': (body) => rpc('dashboard_retention', {
       p_modus: body.p_modus ?? 'kalender', p_chats_min: body.p_chats_min ?? 0,
@@ -148,13 +156,15 @@
     'POST /markiere-bearbeitet': (body) => rpc('dashboard_markiere_bearbeitet', { p_quelle: body.quelle, p_eintrag_id: body.eintragId }),
     // Wartungsmodus (…44_wartungsmodus): die eine Zeile ist für alle lesbar, die App liest sie genauso.
     'GET /wartungsmodus.json': async () => {
-      const { data, error } = await db.from('app_config').select('wartungsmodus').eq('id', 1).single();
+      const { data, error } = await db.from('app_config').select('wartungsmodus, senden_ausgeloggt, senden_eingeloggt').eq('id', 1).single();
       if (error) throw new Error(error.message || 'Wartungsmodus nicht geladen');
       return data;
     },
     'POST /setze-wartungsmodus': (body) => rpc('dashboard_setze_wartungsmodus', { p_aktiv: body.aktiv }),
+    // Senden-Knopf (…64_senden_knopf): je Zustand (ausgeloggt/eingeloggt) an oder aus.
+    'POST /setze-senden': (body) => rpc('dashboard_setze_senden', { p_zustand: body.zustand, p_an: body.an }),
 
-    // Notizen (…46_dashboard_notizen). stand = geaendert_am als Text, unverändert zurück (Mikrosekunden).
+    // Notizen (…40_dashboard_notizen, …57). stand = geaendert_am als Text, unverändert zurück (Mikrosekunden).
     'POST /notizen': (body) => rpc('dashboard_notizen', { p_bereich: body.bereich }),
     'POST /notiz-anlegen': (body) => rpc('dashboard_notiz_anlegen', { p_bereich: body.bereich }),
     'POST /notiz-speichern': (body) => rpc('dashboard_notiz_speichern', {

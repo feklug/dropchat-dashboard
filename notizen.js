@@ -1,6 +1,6 @@
-// Notizen (Overview → Aufgaben & Notizen, Rechtlich → Notizen): je Bereich beliebig
+// Notizen (Overview → Aufgaben & Notizen, Strategie → Ideen, Rechtlich → Notizen): je Bereich beliebig
 // viele Seiten mit Titel und reinem Text. Daten über dashboardFetch (sitzung.js) aus
-// dashboard_notiz* (App-Repo: supabase/migrations/…46_dashboard_notizen.sql).
+// dashboard_notiz* (App-Repo: supabase/migrations/…40_dashboard_notizen.sql, …57 Strategie).
 // Gespeichert wird nach einer kurzen Tipp-Pause, immer nur ein Aufruf gleichzeitig.
 (function () {
   'use strict';

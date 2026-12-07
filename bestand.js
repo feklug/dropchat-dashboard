@@ -17,7 +17,6 @@
     setze('stat-drops-gesamt', a.gesamt);
     setze('stat-drops-pro-nutzer', durchschnitt(a.gesamt, a.nutzer));
     setze('stat-drops-haendler', anteil(a.mit_haendler, a.gesamt));
-    setze('stat-drops-geloescht', anteil(a.geloescht, a.alle));
     setze('stat-eingang-gesamt', e.gesamt);
     setze('stat-eingang-pro-nutzer', durchschnitt(e.gesamt, e.nutzer));
     setze('stat-eingang-haendler', anteil(e.mit_haendler, e.gesamt));

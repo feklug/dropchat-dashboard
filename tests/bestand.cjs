@@ -32,7 +32,6 @@ w.eval(fs.readFileSync(dir+'/bestand.js','utf8'));
  assert.equal(d.getElementById('stat-drops-gesamt').textContent,'2');
  assert.equal(d.getElementById('stat-drops-pro-nutzer').textContent,'2.0');
  assert.equal(d.getElementById('stat-drops-haendler').textContent,'50%');
- assert.equal(d.getElementById('stat-drops-geloescht').textContent,'33%');
  assert.equal(d.getElementById('stat-eingang-pro-nutzer').textContent,'1.5');
  assert.equal(d.getElementById('stat-einzelchats-pro-nutzer').textContent,'1.5');
  assert.equal(d.getElementById('stat-archivierte-chats-pro-nutzer').textContent,'0.5');

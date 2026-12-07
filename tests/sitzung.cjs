@@ -25,6 +25,8 @@ function verbindung(admin=true,angemeldet=true){
  assert.equal(c.calls.at(-1).args.p_quelle,'meldung');assert.equal(c.calls.at(-1).args.p_vor_id,'cursor');
  r=await c.window.dashboardFetch('/nutzerliste',{method:'POST',body:JSON.stringify({p_suche:'Anna'})});assert(r.ok);assert.equal(c.calls.at(-1).args.p_suche,'Anna');
  r=await c.window.dashboardFetch('/markiere-bearbeitet',{method:'POST',body:JSON.stringify({quelle:'support_anfrage',eintragId:'a'})});assert(r.ok);assert.equal(c.calls.at(-1).args.p_eintrag_id,'a');
+ r=await c.window.dashboardFetch('/setze-senden',{method:'POST',body:JSON.stringify({zustand:'ausgeloggt',an:true})});assert(r.ok);
+ assert.deepEqual(JSON.parse(JSON.stringify(c.calls.at(-1))),{name:'dashboard_setze_senden',args:{p_zustand:'ausgeloggt',p_an:true}});
  const vorher=c.calls.length;r=await c.window.dashboardFetch('/unbekannt');assert.equal(r.status,404);assert.equal(c.calls.length,vorher);
  const keinAdmin=verbindung(false);r=await keinAdmin.window.dashboardFetch('/bestand.json');assert(!r.ok);assert.deepEqual(keinAdmin.calls.map(x=>x.name),['dashboard_ich']);assert(keinAdmin.redirects.includes('index.html'));
  const keineSitzung=verbindung(true,false);r=await keineSitzung.window.dashboardFetch('/bestand.json');assert(!r.ok);assert.equal(keineSitzung.calls.length,0);
