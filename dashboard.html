@@ -16,7 +16,7 @@
 <meta name="robots" content="noindex, nofollow" />
 <meta name="referrer" content="no-referrer" />
 <!-- Nur Supabase und feste CDN-Dateien. Keine fremden Skripte. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src 'self' data:; manifest-src 'self'; connect-src https://egrepwynlnfkkrlnessa.supabase.co wss://egrepwynlnfkkrlnessa.supabase.co; base-uri 'none'; form-action 'none'" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src 'self' data: https://www.google.com https://*.gstatic.com; manifest-src 'self'; connect-src https://egrepwynlnfkkrlnessa.supabase.co wss://egrepwynlnfkkrlnessa.supabase.co; base-uri 'none'; form-action 'none'" />
 <title>DropChat Dashboard</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/core@1.4.0/dist/css/tabler.min.css"
       integrity="sha384-kz+I4+mczbNiZfLAJMxOlJaZmnbRYhARHNkR2k6tal4gz7OL33/0puDD3SvkiNX9" crossorigin="anonymous" />
@@ -453,9 +453,19 @@
   /* ── Notizen: Seitenliste links, Titel und Text rechts ── */
   .notizen { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 16px; min-height: 460px; }
   .notiz-liste { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 12px; background: var(--karte); border-radius: 20px; }
+  .notiz-listen-kopf { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; }
   .notiz-seiten { display: flex; flex-direction: column; gap: 2px; }
+  .notiz-zeile { display: flex; align-items: center; gap: 2px; min-width: 0; }
+  .notiz-schieben {
+    appearance: none; display: grid; place-items: center; flex: none; width: 34px; height: 34px; border: 0; border-radius: 10px;
+    background: transparent; color: var(--text2); font-size: 16px; cursor: pointer;
+  }
+  .notiz-schieben:hover:not(:disabled) { background: var(--karte2); color: var(--text); }
+  .notiz-schieben:disabled { opacity: .3; cursor: default; }
+  .notiz-listen-status:empty { display: none; }
+  .notiz-listen-status { margin: 0; }
   .notiz-seite {
-    appearance: none; display: block; width: 100%; padding: 8px 12px; border: 0; border-radius: 12px; background: transparent;
+    appearance: none; display: block; flex: 1; min-width: 0; width: 100%; padding: 8px 12px; border: 0; border-radius: 12px; background: transparent;
     color: var(--text); font: inherit; font-size: 14px; font-weight: 500; text-align: left;
     overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
   }
@@ -467,16 +477,197 @@
     width: 100%; padding: 4px 0 8px; border: 0; border-bottom: 1px solid var(--linie); background: transparent;
     color: var(--text); font: inherit; font-size: 24px; font-weight: 800; letter-spacing: -0.4px;
   }
-  .notiz-text {
-    flex: 1; width: 100%; min-height: 340px; padding: 4px 0; border: 0; resize: vertical; background: transparent;
-    color: var(--text); font: inherit; font-size: 15px; line-height: 1.6;
+  .notiz-editor-kopf { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 22px; }
+  .notiz-zurueck { display: none; }
+  .notiz-werkzeug { display: flex; gap: 4px; margin: 2px 0 -4px; }
+  .notiz-format {
+    appearance: none; display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 10px;
+    background: transparent; color: var(--text2); font-size: 18px; cursor: pointer;
   }
+  .notiz-format:hover { background: var(--karte2); color: var(--text); }
+  .notiz-format.active { background: var(--akzent-hell); color: var(--akzent); }
+  .notiz-text {
+    flex: none; width: 100%; min-height: 340px; padding: 4px 0; border: 0; background: transparent; cursor: text;
+    color: var(--text); font: inherit; font-size: 15px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .notiz-text b, .notiz-text strong { font-weight: 800; }
+  .notiz-text:empty::before { content: attr(data-platzhalter); color: var(--text2); pointer-events: none; }
   .notiz-titel:focus, .notiz-text:focus { outline: none; }
   .notiz-titel:focus { border-bottom-color: var(--akzent); }
-  .notiz-fuss { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+  .notiz-fuss { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; }
   .notiz-status { font-size: 13px; color: var(--text2); }
   .notiz-status.error { color: var(--fehler); }
+  #forderung-status.error { color: var(--fehler); }
   .notiz-leer { margin: 0; font-size: 14px; color: var(--text2); }
+
+  /* ── Kalkulation (finAPI-Kostenrechner): Eingaben links, Ergebnis rechts ── */
+  #kalkulation .section-body { container-type: inline-size; } /* Spalten nach Inhaltsbreite, nicht Fensterbreite */
+  .kalk-oben { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 16px; }
+  .kalk-eingaben { padding: 20px 24px; }
+  .kalk-feld { margin-bottom: 18px; }
+  .kalk-feld label { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 6px; font-size: 14px; font-weight: 600; color: var(--text); }
+  .kalk-feld label span { font-weight: 400; color: var(--text2); }
+  .kalk-zeile { display: flex; align-items: center; gap: 12px; }
+  .kalk-zeile input[type=number] { flex: none; width: 9.5em; font-size: 16px; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+  .kalk-zeile input[type=range] { flex: 1; min-width: 0; height: 40px; accent-color: var(--akzent); }
+  .kalk-schalter { display: grid; gap: 6px; margin-top: 6px; }
+  .kalk-schalter .form-check { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0; padding-left: 0; }
+  .kalk-schalter .form-check-input { flex: none; float: none; margin: 0; }
+  .kalk-schalter small { display: block; font-size: 13px; font-weight: 400; color: var(--text2); }
+  .kalk-ergebnis { display: flex; flex-direction: column; justify-content: center; padding: 24px 28px; background: var(--akzent-hell); }
+  .kalk-label { font-size: 13px; font-weight: 600; color: var(--text2); }
+  .kalk-gross { margin: 4px 0 2px; font-size: clamp(38px, 5.5vw, 64px); line-height: 1; font-weight: 800; letter-spacing: -1px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .kalk-pro { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 22px; padding-top: 16px; border-top: 1px solid rgba(var(--akzent-rgb), .35); }
+  .kalk-wert { font-size: 22px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .kalk-balken { display: grid; grid-template-columns: max-content minmax(60px, 1fr) max-content; align-items: center; gap: 10px 12px; margin-top: 22px; font-size: 14px; }
+  .kalk-balken > .kalk-label { grid-column: 1 / -1; }
+  .kalk-balken-zeile { display: contents; }
+  .kalk-balken-zeile b { display: block; height: 12px; border-radius: 6px; background: var(--akzent); transition: width .25s; }
+  .kalk-balken-zeile em { font-style: normal; font-weight: 700; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .kalk-tabellen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+  .kalk-tabelle tr.aus td { color: var(--text2); }
+  .kalk-tabelle tr.an td { font-weight: 600; }
+  .kalk-tabelle tfoot td { border-top: 1px solid var(--text); border-bottom: 0; font-weight: 800; }
+  .kalk-hinweis { margin-top: 20px; max-width: 80ch; }
+  @media (prefers-reduced-motion: reduce) { .kalk-balken-zeile b { transition: none; } }
+  @container (max-width: 860px) { .kalk-oben, .kalk-tabellen { grid-template-columns: 1fr; } .kalk-ergebnis { order: -1; } }
+  @media (max-width: 600px) {
+    .kalk-eingaben, .kalk-ergebnis { padding: 18px 16px; }
+    .kalk-pro { grid-template-columns: 1fr 1fr; }
+    .kalk-zeile input[type=number] { width: 7.5em; }
+  }
+
+  /* ── Händler: Liste mit Icon, aufklappbar ── */
+  .haendler-status { margin: 12px 0 10px; }
+  .haendler-status.error { color: var(--fehler); }
+  .haendler-liste { display: flex; flex-direction: column; gap: 6px; }
+  .haendler { background: var(--karte); border-radius: 16px; overflow: hidden; }
+  .haendler-kopf {
+    appearance: none; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 10px 16px;
+    border: 0; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer;
+  }
+  .haendler-kopf:hover { background: var(--karte2); }
+  .haendler-kopf:focus-visible { outline: 2px solid var(--akzent); outline-offset: -2px; }
+  .haendler-icon {
+    flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; overflow: hidden;
+    background: var(--flaeche); color: var(--auf-akzent); font-size: 15px; font-weight: 800;
+  }
+  .haendler-icon img { width: 24px; height: 24px; object-fit: contain; }
+  .haendler-icon.mit-objekt { background: transparent; overflow: visible; }
+  /* Kategorie-Objekt wie in der App (Pixel.tsx ObjektRahmen): Creme, Kontur Tinte 1.5 px. */
+  .kategorie-objekt {
+    display: grid; place-items: center; width: 100%; height: 100%; box-sizing: border-box;
+    background: #FBF6EC; border: 1.5px solid #16130F;
+  }
+  .kategorie-objekt svg { display: block; }
+  .haendler-name { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .haendler-kategorie { flex: none; max-width: 40%; padding: 3px 10px; border-radius: 999px; background: var(--flaeche); color: var(--text2); font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .haendler-anzahl { flex: none; min-width: 3.5em; color: var(--text2); font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; }
+  .haendler-pfeil { flex: none; color: var(--text2); transition: transform .15s ease; }
+  .haendler-kopf[aria-expanded="true"] .haendler-pfeil { transform: rotate(180deg); }
+  .haendler-details { display: flex; flex-direction: column; gap: 12px; padding: 4px 16px 16px; }
+  .haendler-bearbeiten { padding: 14px 16px; border-radius: 14px; background: var(--flaeche); }
+  .haendler-bearbeiten-oben { display: flex; align-items: flex-start; gap: 14px; }
+  .haendler-icon-gross { width: 56px; height: 56px; border-radius: 14px; font-size: 22px; background: var(--karte); }
+  .haendler-icon-gross img { width: 36px; height: 36px; }
+  .haendler-felder { flex: 1; min-width: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: center; gap: 8px 12px; }
+  .haendler-feld { margin: 0; font-size: 13px; font-weight: 600; color: var(--text2); }
+  .haendler-feld small { font-weight: 400; }
+  .haendler-felder .form-control, .haendler-felder .form-select { min-height: 38px; background-color: var(--karte); font-size: 15px; }
+  .haendler-hinweis { margin: 10px 0 0 70px; font-size: 12px; color: var(--text2); }
+  .haendler-knoepfe { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+  .haendler-speicherstatus { flex: 1; min-width: 0; font-size: 13px; color: var(--text2); }
+  .haendler-speicherstatus.error { color: var(--fehler); }
+  .haendler-daten { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 20px; margin: 0; padding: 0 4px; }
+  .haendler-kv { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--linie); font-size: 13px; }
+  .haendler-kv dt { margin: 0; font-weight: 500; color: var(--text2); }
+  .haendler-kv dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+  .haendler-kv dd small { margin-left: 6px; font-weight: 400; color: var(--text2); }
+  @media (max-width: 600px) {
+    .haendler-kopf { padding: 10px 12px; gap: 10px; }
+    .haendler-kategorie { display: none; }
+    .haendler-details { padding: 4px 10px 12px; }
+    .haendler-bearbeiten { padding: 12px; }
+    .haendler-bearbeiten-oben { flex-direction: column; }
+    .haendler-felder { width: 100%; grid-template-columns: 1fr; gap: 4px; }
+    .haendler-feld { margin-top: 6px; }
+    .haendler-hinweis { margin-left: 0; }
+    .haendler-kv { flex-wrap: wrap; }
+  }
+
+  /* ── Kalender: Monatsraster (Desktop) bzw. Liste (Handy), Formular als Dialog ── */
+  .kal-leiste { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+  .kal-nav, .kal-aktionen { display: flex; align-items: center; gap: 8px; }
+  .kal-monatsname { min-width: 9.5em; margin: 0; font-size: 20px; font-weight: 800; text-align: center; }
+  .kal-pfeil {
+    appearance: none; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 12px;
+    background: var(--karte); color: var(--text); font-size: 18px; cursor: pointer;
+  }
+  .kal-pfeil:hover { background: var(--karte2); }
+  .kal-status { margin: 10px 0; }
+  .kal-status.error { color: var(--fehler); }
+  .kal-raster { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .kal-wochentag { padding: 4px 8px; font-size: 12px; font-weight: 600; color: var(--text2); }
+  .kal-tag { display: flex; flex-direction: column; gap: 3px; min-height: 104px; padding: 6px; border-radius: 14px; background: var(--karte); cursor: pointer; }
+  .kal-tag:hover { background: var(--karte2); }
+  .kal-tag.fremd { opacity: .45; }
+  .kal-tag-nr {
+    appearance: none; align-self: flex-start; display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 6px;
+    border: 0; border-radius: 13px; background: transparent; color: var(--text); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+  }
+  .kal-tag.heute .kal-tag-nr { background: var(--akzent); color: var(--auf-akzent); }
+  .kal-event {
+    appearance: none; display: block; width: 100%; padding: 3px 7px; border: 0; border-radius: 8px; background: var(--akzent-hell);
+    color: var(--akzent); font: inherit; font-size: 12px; font-weight: 600; line-height: 1.3; text-align: left; cursor: pointer;
+    overflow: hidden; overflow-wrap: break-word; hyphens: auto; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3;
+  }
+  .kal-event:hover { filter: brightness(.96); }
+  .kal-event b { display: block; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .kal-agenda { display: none; }
+  .kal-agenda-tag { margin: 14px 0 6px; padding-inline: 4px; font-size: 13px; font-weight: 700; color: var(--text2); }
+  .kal-agenda-tag.heute { color: var(--akzent); }
+  .kal-agenda .kal-event { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; margin-bottom: 6px; border-radius: 14px; font-size: 15px; white-space: normal; }
+  .kal-agenda .kal-event small { font-size: 12.5px; font-weight: 500; color: var(--text2); }
+  .kal-leer { margin: 12px 4px; font-size: 14px; color: var(--text2); }
+  .kal-dialog {
+    width: min(520px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 22px 24px; border: 0; border-radius: 22px;
+    background: var(--flaeche); color: var(--text); box-shadow: var(--schatten);
+  }
+  .kal-dialog::backdrop { background: rgba(0, 0, 0, .35); }
+  .kal-dialog h3 { margin: 0 0 14px; font-size: 20px; font-weight: 800; }
+  .kal-feld { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; font-size: 13px; font-weight: 600; color: var(--text2); }
+  .kal-feld small { font-weight: 400; }
+  .kal-feld .form-control { background-color: var(--karte); font-size: 15px; color: var(--text); }
+  .kal-form-zeile { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .kal-admins { margin: 0 0 14px; padding: 0; border: 0; min-width: 0; }
+  .kal-admins legend { float: none; width: auto; margin: 0 0 6px; padding: 0; font-size: 13px; font-weight: 600; color: var(--text2); }
+  .kal-admins legend small { font-weight: 400; }
+  .kal-admin-liste { display: flex; flex-direction: column; gap: 2px; padding-left: 26px; }
+  .kal-auswahl {
+    display: flex; align-items: center; gap: 10px; min-height: 36px; margin: 0; padding: 0 4px; border-radius: 10px;
+    color: var(--text); font-size: 15px; font-weight: 500; cursor: pointer;
+  }
+  .kal-auswahl:hover { background: var(--karte); }
+  .kal-auswahl .form-check-input { flex: none; float: none; margin: 0; }
+  .kal-auswahl small { color: var(--text2); font-size: 12.5px; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kal-alle { font-weight: 700; }
+  .kal-fehler { margin: 0 0 10px; color: var(--fehler); font-size: 13.5px; }
+  .kal-geaendert { margin: 0 0 10px; color: var(--text2); font-size: 12px; }
+  .kal-geaendert:empty { display: none; }
+  .kal-form-knoepfe { display: flex; align-items: center; gap: 8px; }
+  .kal-luecke { flex: 1; }
+  @media (max-width: 720px) {
+    .kal-raster { display: none; }
+    .kal-agenda { display: block; }
+    .kal-leiste { flex-direction: column; align-items: stretch; }
+    .kal-nav { justify-content: space-between; }
+    .kal-monatsname { min-width: 0; flex: 1; }
+    .kal-aktionen .form-select { flex: 1; min-width: 0; }
+    .kal-pfeil { width: 44px; height: 44px; }
+    .kal-dialog { padding: 18px 16px; }
+    .kal-form-zeile { grid-template-columns: 1fr; gap: 0; }
+    .kal-auswahl { min-height: 44px; }
+  }
 
   /* ── Schmale Breite: fester Kopf oben, Leiste fährt von links herein ── */
   @media (max-width: 860px) {
@@ -498,8 +689,19 @@
     .chart-card-head { padding: 14px 16px 0; }
     .chart-card .card-body { padding: 10px 12px 16px; }
     .table-view { margin: 0 12px 16px; }
+    /* Notizen am Handy: Liste ODER Editor, Editor fast bildschirmfüllend zum Schreiben. */
     .notizen { grid-template-columns: 1fr; min-height: 0; }
-    .notiz-text { min-height: 260px; }
+    .notizen.ansicht-editor .notiz-liste, .notizen:not(.ansicht-editor) .notiz-editor { display: none; }
+    .dashboard-section:has(.notizen.ansicht-editor) .section-header { display: none; }
+    .notiz-liste { padding: 10px; }
+    .notiz-seite { min-height: 44px; padding: 11px 12px; font-size: 16px; }
+    .notiz-schieben { width: 44px; height: 44px; font-size: 18px; }
+    .notiz-format { width: 44px; height: 40px; font-size: 20px; }
+    .notiz-editor { gap: 6px; padding: 10px 16px 14px; }
+    .notiz-zurueck { display: inline-flex; align-items: center; min-height: 40px; margin-left: -10px; }
+    .notiz-editor-kopf .notiz-status { font-size: 12px; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+    .notiz-titel { font-size: 21px !important; padding: 6px 0 10px; }
+    .notiz-text { min-height: calc(100dvh - 300px); font-size: 17px !important; line-height: 1.55; padding-top: 8px; }
     .handy-kopf { min-height: 56px; padding: env(safe-area-inset-top) 12px 0; }
     .handy-kopf strong { font-size: 16px; font-weight: 700; color: var(--text); }
     .handy-menue {
@@ -550,7 +752,7 @@
             <span class="seiten-name">Wichtigste Metriken</span>
           </button>
           <button class="seiten-unterlink" type="button" data-dashboard-tab="aufgaben">
-            <span class="seiten-name">Aufgaben &amp; Notizen</span>
+            <span class="seiten-name">Notizen</span>
           </button>
           <button class="seiten-unterlink" type="button" data-dashboard-tab="dokumente">
             <span class="seiten-name">Dokumente</span>
@@ -563,7 +765,7 @@
         </button>
         <div class="seiten-unterliste" id="gruppe-strategie-liste" hidden>
           <button class="seiten-unterlink" type="button" data-dashboard-tab="ideen">
-            <span class="seiten-name">Notizen für Ideen</span>
+            <span class="seiten-name">Notizen</span>
           </button>
           <button class="seiten-unterlink seiten-gruppe" type="button" id="tab-metriken" aria-controls="metriken-liste" aria-expanded="false">
             <span class="seiten-name">Metriken</span>
@@ -616,6 +818,19 @@
           <button class="seiten-unterlink" type="button" data-dashboard-tab="finapi">
             <span class="seiten-name">finAPI</span>
           </button>
+          <button class="seiten-unterlink" type="button" data-dashboard-tab="kalkulation">
+            <span class="seiten-name">Kalkulation</span>
+          </button>
+        </div>
+        <button class="seiten-link seiten-gruppe" type="button" id="gruppe-haendler" aria-controls="gruppe-haendler-liste" aria-expanded="false">
+          <i class="ti ti-building-store" aria-hidden="true"></i>
+          <span class="seiten-name">Händler</span>
+          <i class="ti ti-chevron-down seiten-pfeil" aria-hidden="true"></i>
+        </button>
+        <div class="seiten-unterliste" id="gruppe-haendler-liste" hidden>
+          <button class="seiten-unterlink" type="button" data-dashboard-tab="haendler">
+            <span class="seiten-name">Alle Händler</span>
+          </button>
         </div>
         <button class="seiten-link seiten-gruppe" type="button" id="gruppe-rechtlich" aria-controls="gruppe-rechtlich-liste" aria-expanded="false">
           <i class="ti ti-scale" aria-hidden="true"></i>
@@ -655,7 +870,7 @@
             <span class="seiten-name">Fehlverhalten</span>
           </button>
         </div>
-        <button class="seiten-link seiten-platzhalter" type="button" id="tab-kalender" data-dashboard-tab="kalender">
+        <button class="seiten-link" type="button" id="tab-kalender" data-dashboard-tab="kalender">
           <i class="ti ti-calendar" aria-hidden="true"></i>
           <span class="seiten-name">Kalender</span>
         </button>
@@ -726,12 +941,12 @@
         </section>
       </div>
 
-      <div class="dashboard-sheet" data-dashboard-sheet="aufgaben" id="aufgaben" aria-label="Aufgaben &amp; Notizen" hidden>
+      <div class="dashboard-sheet" data-dashboard-sheet="aufgaben" id="aufgaben" aria-label="Notizen" hidden>
         <section class="dashboard-section card" data-section="notizen">
           <div class="section-header">
             <span class="section-marker badge">NOT</span>
             <div>
-              <h2 class="section-title">Aufgaben &amp; Notizen</h2>
+              <h2 class="section-title">Notizen</h2>
               <p class="section-sub">Seiten mit Titel und Text · wird beim Tippen automatisch gespeichert</p>
             </div>
           </div>
@@ -767,12 +982,12 @@
         </section>
       </div>
 
-      <div class="dashboard-sheet" data-dashboard-sheet="ideen" id="ideen" aria-label="Notizen für Ideen" hidden>
+      <div class="dashboard-sheet" data-dashboard-sheet="ideen" id="ideen" aria-label="Notizen" hidden>
         <section class="dashboard-section card" data-section="notizen">
           <div class="section-header">
             <span class="section-marker badge">IDE</span>
             <div>
-              <h2 class="section-title">Notizen für Ideen</h2>
+              <h2 class="section-title">Notizen</h2>
               <p class="section-sub">Seiten mit Titel und Text · wird beim Tippen automatisch gespeichert</p>
             </div>
           </div>
@@ -1210,6 +1425,17 @@
             <div class="table-view" id="table-chathealth" hidden></div>
           </figure>
         </div>
+
+        <div class="subsection" id="forderung-kennzahlen">
+          <h3 class="subsection-title">Forderung</h3>
+          <p class="subsection-sub" id="forderung-status" role="status">Lade Forderungen…</p>
+          <div class="stat-grid">
+            <div class="stat-tile card"><span class="stat-value" id="stat-forderungen">–</span><span class="stat-label">Forderungen</span></div>
+            <div class="stat-tile card"><span class="stat-value" id="stat-forderungen-pro-person">–</span><span class="stat-label">Forderungen pro Person</span></div>
+            <div class="stat-tile card"><span class="stat-value" id="stat-forderung-zahlung">–</span><span class="stat-label">der Forderungen durch eine Zahlung beglichen</span></div>
+            <div class="stat-tile card"><span class="stat-value" id="stat-forderung-manuell">–</span><span class="stat-label">der Forderungen manuell beglichen</span></div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -1396,6 +1622,101 @@
         </section>
 
 
+      </div>
+
+      <div class="dashboard-sheet" data-dashboard-sheet="kalkulation" id="kalkulation" aria-label="Kalkulation" hidden>
+        <section class="dashboard-section card" data-section="kalkulation">
+          <div class="section-header">
+            <span class="section-marker badge">KALK</span>
+            <div>
+              <h2 class="section-title">Kalkulation</h2>
+              <p class="section-sub">finAPI-Kostenrechner: Nutzer und Transaktionsvolumen eingeben, die Kosten rechnen sich sofort neu. Alle Preise netto pro Monat, Staffeln kumulativ.</p>
+            </div>
+          </div>
+
+          <div class="section-body">
+            <div class="kalk-oben">
+              <div class="kalk-eingaben card">
+                <div class="kalk-feld">
+                  <label for="kalk-u">Anzahl Nutzer <span>User-IDs</span></label>
+                  <div class="kalk-zeile">
+                    <input class="form-control" type="number" id="kalk-u" min="0" step="100" value="10000" inputmode="numeric" />
+                    <input type="range" id="kalk-u-regler" min="0" max="250000" step="500" value="10000" aria-label="Anzahl Nutzer Schieberegler" />
+                  </div>
+                </div>
+                <div class="kalk-feld">
+                  <label for="kalk-v">Ø Transaktionsvolumen pro Nutzer <span>€ / Monat</span></label>
+                  <div class="kalk-zeile">
+                    <input class="form-control" type="number" id="kalk-v" min="0" step="10" value="100" inputmode="decimal" />
+                    <input type="range" id="kalk-v-regler" min="0" max="2000" step="10" value="100" aria-label="Volumen Schieberegler" />
+                  </div>
+                </div>
+                <div class="kalk-feld">
+                  <label for="kalk-p">Ø Zahlungen pro Nutzer <span>Anzahl / Monat</span></label>
+                  <div class="kalk-zeile">
+                    <input class="form-control" type="number" id="kalk-p" min="0" step="0.5" value="1" inputmode="decimal" />
+                    <input type="range" id="kalk-p-regler" min="0" max="20" step="0.5" value="1" aria-label="Zahlungen Schieberegler" />
+                  </div>
+                </div>
+                <div class="kalk-schalter">
+                  <label class="form-check form-switch"><input class="form-check-input" type="checkbox" id="kalk-pay" checked /><span class="form-check-label">Payment Add-on<small>Gebühr in % auf das Zahlungsvolumen</small></span></label>
+                  <label class="form-check form-switch"><input class="form-check-input" type="checkbox" id="kalk-int" /><span class="form-check-label">Add-On International<small>zusätzlich zu Access</small></span></label>
+                  <label class="form-check form-switch"><input class="form-check-input" type="checkbox" id="kalk-batch" /><span class="form-check-label">Add-On Batch<small>zusätzlich zu Access, gleiche Preise wie International</small></span></label>
+                </div>
+              </div>
+
+              <div class="kalk-ergebnis card" aria-live="polite">
+                <div class="kalk-label">Gesamtkosten pro Monat</div>
+                <div class="kalk-gross" id="kalk-tot">–</div>
+                <div class="kalk-label" id="kalk-jahr">–</div>
+                <div class="kalk-pro">
+                  <div><div class="kalk-label">pro Nutzer</div><div class="kalk-wert" id="kalk-pu">–</div></div>
+                  <div><div class="kalk-label">pro Nutzer ohne Payment</div><div class="kalk-wert" id="kalk-pux">–</div></div>
+                  <div><div class="kalk-label">in % vom Volumen</div><div class="kalk-wert" id="kalk-pct">–</div></div>
+                </div>
+                <div class="kalk-balken" id="kalk-balken"></div>
+              </div>
+            </div>
+
+            <div class="kalk-tabellen">
+              <div class="subsection">
+                <h3 class="subsection-title">Access (Banking-API) nach Staffel</h3>
+                <div class="kosten-tabelle-scroll"><table class="kosten-tabelle kalk-tabelle" id="kalk-tab-access"></table></div>
+              </div>
+              <div class="subsection">
+                <h3 class="subsection-title" id="kalk-titel-payment">Payment nach Staffel</h3>
+                <div class="kosten-tabelle-scroll"><table class="kosten-tabelle kalk-tabelle" id="kalk-tab-payment"></table></div>
+              </div>
+              <div class="subsection" id="kalk-box-int" hidden>
+                <h3 class="subsection-title">Add-On International nach Staffel</h3>
+                <div class="kosten-tabelle-scroll"><table class="kosten-tabelle kalk-tabelle" id="kalk-tab-int"></table></div>
+              </div>
+              <div class="subsection" id="kalk-box-batch" hidden>
+                <h3 class="subsection-title">Add-On Batch nach Staffel</h3>
+                <div class="kosten-tabelle-scroll"><table class="kosten-tabelle kalk-tabelle" id="kalk-tab-batch"></table></div>
+              </div>
+            </div>
+            <p class="subsection-sub kalk-hinweis">Annahmen: Nutzer Nr. 25.000 wird mit 0,15 € gerechnet, weil die Preisliste zwischen 24.999 und 25.001 eine Lücke hat. Die Payment-Staffel wird pro Monat und kumulativ angewendet, und die Prozente beziehen sich auf den Zahlungsbetrag. Die Basis ist im Dokument nicht angegeben, bitte mit finAPI bestätigen. Shared Hosting und Standard-Support sind kostenlos.</p>
+          </div>
+        </section>
+      </div>
+
+      <div class="dashboard-sheet" data-dashboard-sheet="haendler" id="haendler" aria-label="Händler" hidden>
+        <section class="dashboard-section card" data-section="haendler">
+          <div class="section-header">
+            <span class="section-marker badge">HÄND</span>
+            <div>
+              <h2 class="section-title">Händler</h2>
+              <p class="section-sub">Alle erkannten Händler alphabetisch. Antippen zeigt, was wir zu einem Händler sammeln · Buchungen ohne Testkonten</p>
+            </div>
+          </div>
+          <div class="section-body">
+            <input type="search" class="form-control" id="haendler-suche" placeholder="Händler, Kategorie oder Domain" aria-label="Händler suchen" autocomplete="off" />
+            <p class="subsection-sub haendler-status" id="haendler-status" role="status">Lade Händler…</p>
+            <div class="haendler-liste" id="haendler-liste"></div>
+            <p class="support-leer" id="haendler-leer" hidden>Keine Händler gefunden.</p>
+          </div>
+        </section>
       </div>
 
       <div class="dashboard-sheet" data-dashboard-sheet="buchhaltung" id="buchhaltung" aria-label="Buchhaltung" hidden>
@@ -1589,24 +1910,65 @@
       </div>
 
       <div class="dashboard-sheet" data-dashboard-sheet="kalender" id="kalender" aria-label="Kalender" hidden>
-        <section class="dashboard-section card" data-section="platzhalter">
+        <section class="dashboard-section card" data-section="kalender">
           <div class="section-header">
             <span class="section-marker badge">KAL</span>
             <div>
               <h2 class="section-title">Kalender</h2>
-              <p class="section-sub">Termine und Fristen</p>
+              <p class="section-sub">Events fürs Team und für wen sie relevant sind · Tag antippen legt ein Event an</p>
             </div>
           </div>
           <div class="section-body">
-            <div class="platzhalter">
-              <i class="ti ti-hammer" aria-hidden="true"></i>
-              <p><strong>Platzhalter</strong> – diese Seite ist noch nicht gebaut.</p>
-              <ul>
-                <li>Termine, Vertragsfristen, Abgabetermine an einem Ort</li>
-              </ul>
+            <div class="kal-leiste">
+              <div class="kal-nav">
+                <button class="kal-pfeil" type="button" id="kal-zurueck" aria-label="Voriger Monat"><i class="ti ti-chevron-left" aria-hidden="true"></i></button>
+                <h3 class="kal-monatsname" id="kal-monat" aria-live="polite">–</h3>
+                <button class="kal-pfeil" type="button" id="kal-vor" aria-label="Nächster Monat"><i class="ti ti-chevron-right" aria-hidden="true"></i></button>
+                <button class="btn btn-outline-secondary btn-sm" type="button" id="kal-heute">Heute</button>
+              </div>
+              <div class="kal-aktionen">
+                <select class="form-select" id="kal-person" aria-label="Nach Person filtern"><option value="">Alle Personen</option></select>
+                <button class="btn btn-primary btn-sm" type="button" id="kal-neu"><i class="ti ti-plus me-1" aria-hidden="true"></i>Neues Event</button>
+              </div>
             </div>
+            <p class="subsection-sub kal-status" id="kal-status" role="status">Lade Kalender…</p>
+            <div class="kal-raster" id="kal-raster"></div>
+            <div class="kal-agenda" id="kal-agenda"></div>
           </div>
         </section>
+
+        <dialog class="kal-dialog" id="kal-dialog" aria-labelledby="kal-form-titel">
+          <form id="kal-form" novalidate>
+            <h3 id="kal-form-titel">Neues Event</h3>
+            <label class="kal-feld"><span>Titel</span>
+              <input class="form-control" type="text" id="kal-titel" maxlength="200" required autocomplete="off" />
+            </label>
+            <div class="kal-form-zeile">
+              <label class="kal-feld"><span>Datum</span>
+                <input class="form-control" type="date" id="kal-datum" required />
+              </label>
+              <label class="kal-feld"><span>Uhrzeit <small>optional</small></span>
+                <input class="form-control" type="time" id="kal-uhrzeit" />
+              </label>
+            </div>
+            <fieldset class="kal-feld kal-admins">
+              <legend>Personen <small>für wen ist das relevant?</small></legend>
+              <label class="kal-auswahl kal-alle"><input class="form-check-input" type="checkbox" id="kal-alle" /> Alle auswählen</label>
+              <div class="kal-admin-liste" id="kal-admin-liste"></div>
+            </fieldset>
+            <label class="kal-feld"><span>Notiz <small>optional</small></span>
+              <textarea class="form-control" id="kal-notiz" rows="3" maxlength="2000"></textarea>
+            </label>
+            <p class="kal-fehler" id="kal-fehler" role="alert" hidden></p>
+            <p class="kal-geaendert" id="kal-geaendert"></p>
+            <div class="kal-form-knoepfe">
+              <button class="btn btn-outline-danger btn-sm" type="button" id="kal-loeschen"><i class="ti ti-trash me-1" aria-hidden="true"></i>Löschen</button>
+              <span class="kal-luecke"></span>
+              <button class="btn btn-outline-secondary btn-sm" type="button" id="kal-abbrechen">Abbrechen</button>
+              <button class="btn btn-primary btn-sm" type="submit" id="kal-speichern">Speichern</button>
+            </div>
+          </form>
+        </dialog>
       </div>
 
       <div class="dashboard-sheet" data-dashboard-sheet="einstellungen" id="einstellungen" aria-label="Einstellungen" hidden>
@@ -1708,6 +2070,7 @@
   <script src="dashboard.js"></script>
   <script src="bestand.js"></script>
   <script src="chathealth.js"></script>
+  <script src="forderungen.js"></script>
   <script src="website.js"></script>
   <script src="wachstum.js"></script>
   <script src="retention.js"></script>
@@ -1715,5 +2078,9 @@
   <script src="support.js"></script>
   <script src="notizen.js"></script>
   <script src="dokumente.js"></script>
+  <script src="kalkulation.js"></script>
+  <script src="kategorie-pixel.js"></script>
+  <script src="haendler.js"></script>
+  <script src="kalender.js"></script>
 </body>
 </html>

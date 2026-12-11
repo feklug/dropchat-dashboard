@@ -125,6 +125,18 @@
   const ENDPUNKTE = {
     'GET /bestand.json': () => rpc('dashboard_bestand'),
     'GET /chat-kohorte.json': () => rpc('dashboard_chat_kohorte'),
+    'GET /forderungen.json': () => rpc('dashboard_forderungen'),
+    'GET /haendler.json': () => rpc('dashboard_haendler'),
+    'POST /haendler-aendern': (body) => rpc('dashboard_haendler_aendern', {
+      p_merchant_id: body.merchant_id, p_name: body.name, p_category_id: body.category_id, p_domain: body.domain ?? null,
+    }),
+    // Kalender (App-Repo …101_dashboard_kalender, …102 Personen = Admins)
+    'GET /kalender.json': () => rpc('dashboard_kalender'),
+    'POST /kalender-speichern': (body) => rpc('dashboard_kalender_speichern', {
+      p_event_id: body.event_id ?? null, p_titel: body.titel, p_datum: body.datum, p_uhrzeit: body.uhrzeit || null,
+      p_personen: body.personen ?? [], p_notiz: body.notiz ?? '', // personen = auth_user_ids der Admins (…102)
+    }),
+    'POST /kalender-loeschen': (body) => rpc('dashboard_kalender_loeschen', { p_event_id: body.event_id }),
     'GET /website.json': () => rpc('dashboard_website'),
     // Tracking-Links (…68_website_links): anlegen, löschen, Klicks je Tag.
     'GET /website-links.json': () => rpc('dashboard_website_links'),
@@ -171,6 +183,7 @@
       p_seite_id: body.seite_id, p_titel: body.titel, p_inhalt: body.inhalt, p_stand: body.stand,
     }),
     'POST /notiz-loeschen': (body) => rpc('dashboard_notiz_loeschen', { p_seite_id: body.seite_id }),
+    'POST /notiz-reihenfolge': (body) => rpc('dashboard_notiz_reihenfolge', { p_bereich: body.bereich, p_seiten: body.seiten }),
   };
 
   // Dokumente (App-Repo …56_dashboard_dokumente): privater Bucket, Regeln in der Datenbank (nur Admins).

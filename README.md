@@ -53,8 +53,13 @@ Dann <http://127.0.0.1:8800> öffnen.
 | `wachstum.js` | App-Dev-API 2: belegte Registrierungen, serverseitige Chat-/Quellenfilter, unbekannte Altstände und stabile Tagesachse |
 | `bestand.js` | App-Dev-API 2: aggregierte Ausgänge/Eingänge, Chatstruktur und aktiver Bankbestand ohne Rohdaten |
 | `chathealth.js` | App-Dev-API 2: Chat Health → „Nachrichten gesendet / Nutzer“ je Tag seit Registrierung (`dashboard_chat_kohorte`, Migration 58) |
+| `forderungen.js` | App-Dev-API 2: Chat Health → Forderung (Anzahl, pro Person, % durch Zahlung / manuell beglichen je Schuldner-Anteil; `dashboard_forderungen`, Migration 72) |
 | `support.js` | App-Dev-API 2: paginierte Support-/Meldungslisten, unabhängige Fehlerzustände, offene Zähler und Bearbeitung |
-| `notizen.js` | Notiz-Seiten (Overview, Strategie, Rechtlich); Datenbank: `dashboard_notiz*` aus `…40_dashboard_notizen.sql` und `…57_dashboard_notizen_strategie.sql` im App-Repo |
+| `notizen.js` | Notiz-Seiten (Overview, Strategie, Rechtlich), Text fett möglich (gespeichert als `**…**`, nie HTML); Datenbank: `dashboard_notiz*` aus `…40_dashboard_notizen.sql` und `…57_dashboard_notizen_strategie.sql`, `…71_dashboard_notizen_reihenfolge.sql` im App-Repo |
+| `kalkulation.js` | Finanziell → Kalkulation: finAPI-Kostenrechner (aus dem Artefakt „finAPI Kostenrechner“); rechnet nur im Browser, Preise fest im Code, letzte Eingaben im Browser gemerkt |
+| `haendler.js` | Händler → Alle Händler: alle Händler alphabetisch mit Icon (Google-Favicons, daher `img-src` in der CSP). Aufgeklappt oben Name, Kategorie und Domain/Icon bearbeitbar (KI-Fehler korrigieren; neue Kategorie stellt Ausgänge mit der alten Kategorie mit um), darunter kompakt die Kennzahlen (`dashboard_haendler`, `dashboard_haendler_aendern`, Migrationen 73 und 103) |
+| `kategorie-pixel.js` | Pixel-Objekte je Kategorie wie in der App (übernommen aus App-Repo `src/ui/Pixel.tsx`); Händler ohne Logo zeigen dieses Objekt. `tests/kategorie-pixel.cjs` meldet, wenn die App andere Objekte hat |
+| `kalender.js` | Kalender: Monatsraster (Handy: Liste), Events mit Titel, Datum, optional Uhrzeit/Notiz und Personen (nur Dashboard-Admins, „Alle auswählen“), Filter nach Person (`dashboard_kalender*`, Migrationen 101 und 102) |
 | `dokumente.js` | Dokumente (Overview): hochladen, Text ansehen, herunterladen, löschen; Speicher über `window.dashboardDokumente` in `sitzung.js` |
 | `config.js` | öffentliche Projekt-URL und Publishable-Key |
 
@@ -72,18 +77,24 @@ delete from public.dashboard_admin
 
 ## Verwaltungs-Integrationstests
 
-Verwendet jsdom aus den bereits vorhandenen Entwicklungsabhängigkeiten der benachbarten App Dev. Im Dashboard-Ordner ausführen:
+Verwendet jsdom aus den bereits vorhandenen Entwicklungsabhängigkeiten der benachbarten App Dev (Ordner „DropChat App Dev ohne Map“). Im Dashboard-Ordner ausführen:
 
 ```bash
-NODE_PATH="../DropChat App Dev/node_modules" node tests/nutzerliste.cjs
-NODE_PATH="../DropChat App Dev/node_modules" node tests/support.cjs
-NODE_PATH="../DropChat App Dev/node_modules" node tests/bestand.cjs
-NODE_PATH="../DropChat App Dev/node_modules" node tests/chathealth.cjs
-NODE_PATH="../DropChat App Dev/node_modules" node tests/wachstum.cjs
+NODE_PATH="../DropChat App Dev ohne Map/node_modules" node tests/nutzerliste.cjs
+NODE_PATH="../DropChat App Dev ohne Map/node_modules" node tests/support.cjs
+NODE_PATH="../DropChat App Dev ohne Map/node_modules" node tests/bestand.cjs
+NODE_PATH="../DropChat App Dev ohne Map/node_modules" node tests/chathealth.cjs
+NODE_PATH="../DropChat App Dev ohne Map/node_modules" node tests/notizen.cjs
+NODE_PATH="../DropChat App Dev ohne Map/node_modules" node tests/kalkulation.cjs
+NODE_PATH="../DropChat App Dev ohne Map/node_modules" node tests/forderungen.cjs
+NODE_PATH="../DropChat App Dev ohne Map/node_modules" node tests/haendler.cjs
+NODE_PATH="../DropChat App Dev ohne Map/node_modules" node tests/kalender.cjs
+NODE_PATH="../DropChat App Dev ohne Map/node_modules" node tests/kategorie-pixel.cjs
+NODE_PATH="../DropChat App Dev ohne Map/node_modules" node tests/wachstum.cjs
 node tests/sitzung.cjs
-NODE_PATH="../DropChat App Dev/node_modules" node tests/funnel.cjs
-NODE_PATH="../DropChat App Dev/node_modules" node tests/retention.cjs
-NODE_PATH="../DropChat App Dev/node_modules" node tests/dokumente.cjs
+NODE_PATH="../DropChat App Dev ohne Map/node_modules" node tests/funnel.cjs
+NODE_PATH="../DropChat App Dev ohne Map/node_modules" node tests/retention.cjs
+NODE_PATH="../DropChat App Dev ohne Map/node_modules" node tests/dokumente.cjs
 ```
 
 Die Tests verwenden das tatsächliche HTML, dashboard.js und support.js mit simulierten Datenantworten. Geprüft werden serverseitige Suche, Cursorseiten, verspätete Antworten, sichere Freitextanzeige, fehlende Abschlussdaten und die Unabhängigkeit von Fehlern beim Metrikladen. Es wird keine echte Supabase-Verbindung hergestellt.
